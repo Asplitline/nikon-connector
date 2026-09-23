@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, FolderOpen, Trash2, X } from "lucide-react";
-import { defaultLocale, locales, type Locale, t } from "../../i18n";
-import type { AppInfo, LogInfo } from "../../lib/appApi";
-import { formatBytes } from "../../lib/format";
-import type { LogStatus, ThemeMode, UpdateStatus } from "../app/uiTypes";
+import { defaultLocale, locales, type Locale, t } from "@/i18n";
+import type { AppInfo, LogInfo } from "@/lib/appApi";
+import { formatBytes } from "@/lib/format";
+import type { LogStatus, ThemeMode, UpdateStatus } from "./types";
 import { AppearanceControls } from "./AppearanceControls";
-import { updateMessageClass } from "../app/statusStyles";
-import { buttonClass, iconButtonClass } from "../app/buttonStyles";
+import { updateMessageClass } from "./styles";
+import { buttonClass, iconButtonClass } from "@/shared/ui/buttonStyles";
 import { parseChangelog } from "./releaseNotes";
 import { isOpenableSettingsValue, openSettingsLink } from "./settingsLinks";
 

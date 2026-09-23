@@ -1,6 +1,6 @@
-import { defaultLocale, type Locale, t } from "../../i18n";
-import type { ThemeMode } from "../app/uiTypes";
-import { segmentedButtonClass, segmentedControlClass } from "../app/buttonStyles";
+import { defaultLocale, type Locale, t } from "@/i18n";
+import type { ThemeMode } from "./types";
+import { segmentedButtonClass, segmentedControlClass } from "@/shared/ui/buttonStyles";
 
 export function AppearanceControls({
   locale = defaultLocale,

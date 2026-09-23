@@ -1,7 +1,83 @@
 # 前端分层约定
 
-本文档约定 `src/` 下的文件职责与规模边界。目的不是「让文件变小」，而是让
-每个文件只有一个改动理由——改布局不必读业务逻辑，改业务逻辑不必读 JSX。
+本文档约定 `src/` 下的目录组织、依赖方向、文件职责与规模边界。目的不是
+「让文件变小」，而是让每个文件只有一个改动理由——改布局不必读业务逻辑，
+改业务逻辑不必读 JSX；看目录名就知道一段代码属于哪件事。
+
+## 目录与依赖
+
+### 目录布局
+
+```
+src/
+  main.tsx  i18n.ts  index.css
+  app/                  外壳：容器、区域组件、跨领域编排 hook
+  sources/<source>/     照片来源：Tauri 边界、连接、枚举流、来源专属诊断
+    camera/             Nikon 相机（ImageCaptureCore helper）
+  features/<domain>/    领域功能，与来源无关
+    catalog/            照片数据底座：照片类型、目录、筛选排序、评分
+    preview/            预览队列/调度/窗口化/缩放、照片舞台
+    export/             导出
+    review/             拍摄复盘、照片详情
+    settings/           设置、应用更新
+    performance/        帧率与内存采样（当前未接入界面）
+  shared/ui/            跨领域纯样式（按钮、表单、交互反馈）
+  lib/                  Tauri 应用边界（appApi）+ 通用工具
+```
+
+每个目录内部平铺，不再建子目录。一个目录超过约 20 个非测试文件，说明它承担了
+不止一件事，应按领域再拆一个同级目录，而不是在里面建子目录。
+
+### 依赖方向
+
+```
+app → sources/* → features/* → features/catalog → shared / lib / i18n
+```
+
+| 位置 | 可以 import |
+| --- | --- |
+| `app/` | 任意 |
+| `sources/<x>/` | `features/*`、`shared`、`lib`、`i18n`、同目录 |
+| `features/<x>/` | `features/catalog`、`shared`、`lib`、`i18n`、同目录 |
+| `features/catalog/` | `shared`、`lib`、`i18n`、同目录 |
+| `shared/`、`lib/` | `i18n`、同目录 |
+| `i18n.ts` | 无 |
+
+- 跨目录一律写 `@/…`（`tsconfig` `paths` 与 vite `resolve.alias` 配置），
+  同目录写 `./…`，禁止 `../`。
+- 规则由 `eslint.config.js` 的 `no-restricted-imports` 强制，违反即 lint 报错。
+  不要为了绕过规则把代码复制一份，按下面的判断顺序把它放到正确的层。
+
+两个 feature 需要共用同一段代码时，只有两种出路：它是照片数据本身的一部分
+（类型、目录操作、评分）就下沉到 `features/catalog`；它是纯展示样式就下沉到
+`shared/ui`。两者都不是，说明编排应当上移到 `app/`，由外壳把两个 feature 拼起来。
+
+### 新文件放哪
+
+按顺序问：
+
+1. 只有某个照片来源才有这件事吗（USB 连接、相机诊断、helper 进程）？
+   → `sources/<source>/`
+2. 它服务于某一个领域功能吗（预览、导出、复盘、设置）？ → `features/<domain>/`
+3. 它是照片数据本身（类型、目录、评分、筛选排序）吗？ → `features/catalog/`
+4. 它把多个领域拼在一起，或只服务于页面装配吗？ → `app/`
+5. 它是与业务无关的样式或工具吗？ → `shared/ui/` 或 `lib/`
+
+新增照片来源（如本地文件夹）时建 `sources/local/`，`features/*` 不应因此改动；
+若必须改，说明有来源专属逻辑漏进了 feature，先把它移回来源目录。
+
+### 按领域分份的同名文件
+
+`types.ts`、`labels.ts`、`styles.ts` 按领域各放一份，只装本领域的符号：
+
+| 文件 | 内容 |
+| --- | --- |
+| `types.ts` | 本领域对外共享的类型与 props 分组（如 `export/types.ts` 的 `ExportControls`） |
+| `labels.ts` | 枚举 → 界面文案的映射与选项列表 |
+| `styles.ts` | 本领域的变体样式函数与 `Record` 映射 |
+
+禁止再出现跨领域的 `uiTypes.ts`、`statusStyles.ts` 这类「按技术类型汇总」的文件——
+它们会让每个领域都依赖同一个文件，依赖方向随之失控。
 
 ## 文件规模
 
@@ -19,13 +95,13 @@
 ## 四层职责
 
 ```
-App.tsx                     容器层：本地 UI 状态 + 装配三块区域，不含布局细节
-features/app/use*.ts        hook 层：副作用、异步编排、跨组件业务状态
-features/app/useReviewState 派生层：由会话状态与筛选条件推导视图数据（纯 useMemo）
-features/app/*Panel.tsx     区域层：整块区域的布局与组装（自身不含业务副作用）
-features/*/*.tsx            组件层：展示与交互，props in / callback out
-features/*/*.ts             纯逻辑层：无副作用纯函数，全部可单测
-lib/*.ts                    边界层：Tauri invoke、格式化、通用工具
+app/App.tsx                    容器层：本地 UI 状态 + 装配三块区域，不含布局细节
+app|sources|features/*/use*.ts hook 层：副作用、异步编排、跨组件业务状态
+app/useReviewState             派生层：由会话状态与筛选条件推导视图数据（纯 useMemo）
+app/*Panel.tsx、AppDialogs     区域层：整块区域的布局与组装（自身不含业务副作用）
+sources|features/*/*.tsx       组件层：展示与交互，props in / callback out
+sources|features/*/*.ts        纯逻辑层：无副作用纯函数，全部可单测
+lib/*.ts、sources/*/*Api.ts    边界层：Tauri invoke、格式化、通用工具
 ```
 
 判断一段代码属于哪层，问三个问题：
@@ -34,9 +110,10 @@ lib/*.ts                    边界层：Tauri invoke、格式化、通用工具
 2. 它在做算术、过滤、排序、拼接吗？→ 是则属派生层或纯逻辑层
 3. 它只是把数据摆到屏幕上吗？→ 是则属区域层或组件层
 
-`features/app/` 放的是「只服务于 App 组装」的东西：跨 feature 的 hook、
-共享 UI 类型（`uiTypes.ts`）、以及像 `SidePanel` 这样把多个 feature 面板
-拼在一起的容器级组件。单个 feature 内部的组件仍留在自己的目录。
+`app/` 放的是「只服务于页面组装」的东西：跨领域的编排 hook
+（`useReviewState`、`useReviewKeyboard`）、容器级 props 分组（`app/types.ts`）、
+以及像 `WorkspacePanel` 这样把多个 feature 组件拼在一起的区域组件。
+单个领域内部的组件仍留在自己的目录。
 
 ### 容器层：`App.tsx`
 
@@ -50,7 +127,7 @@ lib/*.ts                    边界层：Tauri invoke、格式化、通用工具
 - 顶层骨架 JSX：只有 `<main>`、栅格容器与区域组件，不含具体元素
 
 **禁止**：
-- 直接调用 `invoke`、`lib/cameraApi` 或 `lib/appApi`
+- 直接调用 `invoke`、`sources/*/…Api` 或 `lib/appApi`
 - 承载相机会话、更新检查、日志导出、诊断动作等业务副作用
 - 定义会被其它文件引用的展示组件
 - 内联具体布局元素（`<header>` / `<figure>` / `<aside>` 的内部结构）
@@ -68,10 +145,10 @@ lib/*.ts                    边界层：Tauri invoke、格式化、通用工具
 
 ```bash
 # 不得直接依赖边界层
-rg '^import.*from "./lib' src/App.tsx        # 应无输出
+rg '^import.*from "@/(lib/|sources/[a-z]+/[a-zA-Z]*Api")' src/app/App.tsx   # 应无输出
 
 # 顶层 JSX 只允许骨架标签，不出现具体布局元素
-rg '<(header|figure|aside|nav|h2|h3)\b' src/App.tsx   # 应无输出
+rg '<(header|figure|aside|nav|h2|h3)\b' src/app/App.tsx   # 应无输出
 ```
 
 判定标准：如果一段代码在换掉整套 UI 后仍然需要，它就不属于 `App.tsx`；
@@ -84,15 +161,18 @@ rg '<(header|figure|aside|nav|h2|h3)\b' src/App.tsx   # 应无输出
 
 现有 hook 及其职责：
 
-| Hook | 职责 |
-| --- | --- |
-| `useCameraSession` | 扫描连接、枚举照片、预览缓存、写评级、导出原图 |
-| `useAppUpdates` | 读取应用信息、检查/安装更新、导出诊断日志 |
-| `useDiagnosticActions` | 打开图像捕捉、跳转 macOS 隐私设置、重新扫描 |
-| `useReviewKeyboard` | 审阅快捷键绑定 |
-| `useGlobalErrorLog` | 未捕获错误与 promise rejection 落日志 |
-| `usePerformanceMetrics` | 帧率与内存采样 |
-| `useReviewState` | 由目录与筛选条件推导审阅视图数据（纯派生，无副作用） |
+| Hook | 位置 | 职责 |
+| --- | --- | --- |
+| `useCameraSession` | `sources/camera` | 扫描连接、枚举照片、预览缓存、写评级、导出原图 |
+| `useDiagnosticActions` | `sources/camera` | 打开图像捕捉、跳转 macOS 隐私设置、重新扫描 |
+| `useAppUpdates` | `features/settings` | 读取应用信息、检查/安装更新、导出诊断日志 |
+| `usePerformanceMetrics` | `features/performance` | 帧率与内存采样（当前未接入界面） |
+| `useReviewKeyboard` | `app` | 审阅快捷键绑定 |
+| `useGlobalErrorLog` | `app` | 未捕获错误与 promise rejection 落日志 |
+| `useReviewState` | `app` | 由目录与筛选条件推导审阅视图数据（纯派生，无副作用） |
+
+`useCameraSession` 目前仍把预览缓存、评级、导出与相机连接放在一起，是已知的
+待拆项：预览、评级、导出的编排应回到各自领域，来源目录只保留连接与枚举。
 
 **返回对象的稳定性约定**：hook 返回对象字面量时，每次渲染都是新引用。
 调用方**不得**把整个 hook 返回值放进 `useEffect` / `useCallback` 的依赖数组——
@@ -133,11 +213,10 @@ setter 可直接透出（React 保证其身份稳定）。
 
 ### 区域层：`*Panel.tsx`
 
-页面的每一块可独立描述的区域各占一个文件，与 `SidePanel` 并列：
+页面的每一块可独立描述的区域各占一个文件，放在 `app/`：
 
 | 组件 | 覆盖区域 |
 | --- | --- |
-| `SidePanel` | 左栏：设备状态、连接检查、筛选排序、导出、复盘、性能 |
 | `WorkspacePanel` | 右侧工作区：标题栏、照片舞台、详情面板、胶片条 |
 | `AppDialogs` | 覆盖层：设置面板与连接检查弹窗 |
 
@@ -147,7 +226,7 @@ setter 可直接透出（React 保证其身份稳定）。
 - 可以持有「只服务于本区域展示」的局部推导（如把 `isReviewReady` 与
   `selectedPhoto` 合成一个 `reviewPhoto`，避免同一判空在本文件重复四次）
 - 弹窗开关状态留在容器层，区域组件只接收布尔值与关闭回调
-- 超过 200 行就按内部区块继续拆到 `features/*/` 下的组件层
+- 超过 200 行就按内部区块继续拆到对应 `features/*/` 或 `sources/*/` 的组件层
 
 ### 组件层
 
@@ -172,16 +251,16 @@ setter 可直接透出（React 保证其身份稳定）。
 回调总是同进同出，就该是一个 `ExportControls`；而 `locale` 与 `status` 各自独立，
 硬凑成 `misc` 只会让参数更难读。
 
-已定义的分组类型放在 `features/app/uiTypes.ts`：
+分组类型放在它所属领域的 `types.ts`，只服务容器的放 `app/types.ts`：
 
-| 分组 | 含义 |
-| --- | --- |
-| `ExportControls` | 导出目的地、模式、选区、状态与三个回调 |
-| `CatalogControls` | 筛选、排序及其回调 |
-| `LibraryStats` | 照片总数、已评级数、可见数 |
-| `WorkspaceSelection` | 可见列表、选中照片及其序号 |
+| 分组 | 位置 | 含义 |
+| --- | --- | --- |
+| `ExportControls` | `features/export/types.ts` | 导出目的地、模式、选区、状态与三个回调 |
+| `CatalogControls` | `app/types.ts` | 排序及其回调 |
+| `LibraryStats` | `app/types.ts` | 照片总数、已评级数、可见数 |
+| `WorkspaceSelection` | `app/WorkspacePanel.tsx` | 可见列表、选中照片及其序号 |
 
-**反例**：`SidePanel` 曾有 26 个 props，其中 10 个仅仅是为了透传给
+**反例**：已删除的 `SidePanel` 曾有 26 个 props，其中 10 个仅仅是为了透传给
 `ExportPanel`。分组后降到 15 个，且新增导出相关字段时不再需要修改
 `SidePanel` 的签名——只改 `ExportControls` 类型即可。
 
@@ -238,12 +317,15 @@ connectionState === "connected" ? "bg-ready"
 
 | 模块 | 覆盖 |
 | --- | --- |
-| `features/app/statusStyles.ts` | 状态徽标、诊断步骤、更新提示条 |
-| `features/app/buttonStyles.ts` | 主/次按钮及尺寸变体 |
-| `features/app/formStyles.ts` | 表单标签与输入框 |
-| `features/photos/photoStyles.ts` | 星标、胶片条缩略图、预览图、舞台容器 |
+| `shared/ui/buttonStyles.ts` | 主/次按钮、尺寸变体、图标按钮、通用交互反馈 `interactiveClass` |
+| `shared/ui/formStyles.ts` | 表单标签与输入框 |
+| `sources/camera/styles.ts` | 连接诊断徽标、诊断步骤 |
+| `features/catalog/styles.ts` | 星标按钮 |
+| `features/preview/styles.ts` | 胶片条缩略图、预览图、舞台容器 |
+| `features/export/styles.ts` | 导出状态徽标 |
+| `features/settings/styles.ts` | 更新提示条 |
 
-跨 feature 复用的放 `features/app/`，只服务单个 feature 的放该 feature 目录内。
+跨领域复用的放 `shared/ui/`，只服务单个领域的放该领域的 `styles.ts`。
 
 **边界**：仅一处使用且无条件分支的静态长 class 串，直接内联即可，不必为它
 建函数——抽取的动因是「条件分支污染结构」，不是「字符串太长」。
@@ -254,14 +336,16 @@ connectionState === "connected" ? "bg-ready"
 - 不可变更新：`{ ...obj, key }`，不做原地 mutation
 - 必须有同目录 `*.test.ts`
 
-### 边界层：`lib/`
+### 边界层：`lib/` 与 `sources/*/…Api.ts`
 
-- `cameraApi.ts` / `appApi.ts`：Tauri command 封装，含浏览器 mock 回退
-- `format.ts`：跨 feature 复用的格式化（`imageSource`、`formatBytes`）
-- `singleFlight.ts`：并发去重
+- `lib/appApi.ts`：应用级 Tauri command（应用信息、日志、更新），含浏览器 mock 回退
+- `sources/camera/cameraApi.ts`：相机 Tauri command 与 `photos:batch` 事件订阅，
+  含浏览器 mock 回退；属于来源专属边界，所以不放 `lib/`
+- `lib/format.ts`：跨领域复用的格式化（`imageSource`、`formatBytes`）
+- `lib/singleFlight.ts`：并发去重
 
-只服务单个 feature 的格式化放在该 feature 目录内（如
-`features/photos/labels.ts`），不要堆进 `lib/`。
+只服务单个领域的格式化放在该领域的 `labels.ts`（如 `features/export/labels.ts`），
+不要堆进 `lib/`。
 
 ## 测试放置
 
@@ -278,8 +362,8 @@ connectionState === "connected" ? "bg-ready"
 拆分文件时不要为了兼容旧 import 路径而保留 re-export：
 
 ```ts
-// ❌ App.tsx 里没有真实消费者的转发
-export { ExportPanel } from "./features/photos/ExportPanel";
+// ❌ 没有真实消费者的转发
+export { ExportPanel } from "@/features/export/ExportPanel";
 ```
 
 直接改调用方的 import。转发层会让「谁在用这个组件」变得不可追踪。
@@ -319,7 +403,7 @@ feature 归位。但**行数达标不等于结构清晰**：此时容器层仍�
 
 ## 完成前自检
 
-改动涉及 `App.tsx` 或新增区域组件时，逐项确认：
+改动涉及 `app/App.tsx`、新增区域组件或新增文件时，逐项确认：
 
 - [ ] `App.tsx` 的 JSX 只有骨架标签与区域组件，无具体布局元素
 - [ ] 没有在容器层做过滤、排序、计数、条件文案拼接
@@ -330,5 +414,7 @@ feature 归位。但**行数达标不等于结构清晰**：此时容器层仍�
 - [ ] JSX 内无 `className={[...].join(" ")}`，条件样式已抽到 `*Styles.ts` 或组件
 - [ ] 枚举驱动的样式用 `Record<State, string>` 而非三元链
 - [ ] 没有为兼容旧路径保留 re-export 转发层
+- [ ] 新文件按「新文件放哪」的顺序落位，跨目录 import 用 `@/`，无 `../`
+- [ ] 没有新建跨领域的 `uiTypes` / `statusStyles` 式汇总文件
 - [ ] scoped 校验通过：`bunx tsc --noEmit`（需 `ALLOW_HEAVY=1`）、
-      `bunx eslint <改动文件>`、`bunx vitest run src/features`
+      `bunx eslint <改动文件>`（含目录依赖规则）、`bunx vitest run <改动目录>`

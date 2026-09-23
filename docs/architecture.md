@@ -30,7 +30,7 @@ contracts:
 - `list_photos`
 - `set_photo_rating`
 
-The frontend already calls these commands through `src/lib/cameraApi.ts`. In a
+The frontend already calls these commands through `src/sources/camera/cameraApi.ts`. In a
 browser it falls back to mock data; in Tauri it invokes Rust commands.
 
 ## Real-Camera Photo Mapping

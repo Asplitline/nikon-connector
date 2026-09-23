@@ -1,4 +1,4 @@
-import { defaultLocale, type Locale, t } from "../../i18n";
+import { defaultLocale, type Locale, t } from "@/i18n";
 import { formatPerformanceOccupancy, type PerformanceMetrics } from "./metrics";
 
 export function PerformancePanel({
