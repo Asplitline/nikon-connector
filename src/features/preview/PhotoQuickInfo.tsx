@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { type Locale, t } from "@/i18n";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 export function PhotoQuickInfo({
   locale,
@@ -21,7 +21,7 @@ export function PhotoQuickInfo({
 }: {
   locale: Locale;
   onToggle: () => void;
-  photo: CameraPhoto;
+  photo: Photo;
 }) {
   const capturedAt = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",

@@ -1,12 +1,12 @@
 import { type Locale, t } from "@/i18n";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 export function PhotoDetails({
   locale,
   photo,
 }: {
   locale: Locale;
-  photo: CameraPhoto;
+  photo: Photo;
 }) {
   const capturedAt = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",

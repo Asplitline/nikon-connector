@@ -16,9 +16,26 @@ struct AppInfo {
     update_endpoint: &'static str,
 }
 
+// helper 往返动辄 3~8s：同步命令会在主线程执行、把 webview 冻住，
+// 所以凡是调 helper 的命令都走 async + 阻塞线程池。
+async fn run_blocking<T, F>(work: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| format!("Camera task failed: {error}"))?
+}
+
 #[tauri::command]
-fn list_cameras() -> Vec<CameraDevice> {
-    camera::list_cameras()
+async fn list_cameras() -> Vec<CameraDevice> {
+    run_blocking(|| Ok(camera::list_cameras()))
+        .await
+        .unwrap_or_else(|error| {
+            eprintln!("[nikon-connector] camera scan failed: {error}");
+            Vec::new()
+        })
 }
 
 // 渐进式投递：照片枚举完后分批 emit，前端边收边渲染，首屏不必等整批。
@@ -41,18 +58,28 @@ struct PhotoStreamStarted {
 }
 
 #[tauri::command]
-fn list_photos(app: tauri::AppHandle, camera_id: &str) -> Result<PhotoStreamStarted, String> {
+async fn list_photos(
+    app: tauri::AppHandle,
+    camera_id: String,
+) -> Result<PhotoStreamStarted, String> {
+    run_blocking(move || list_photos_blocking(&app, &camera_id)).await
+}
+
+fn list_photos_blocking(
+    app: &tauri::AppHandle,
+    camera_id: &str,
+) -> Result<PhotoStreamStarted, String> {
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.list_photos",
         &format!("listing photos for camera {camera_id}"),
     );
-    let cache_dir = camera::cache::photo_cache_dir(&app)?;
+    let cache_dir = camera::cache::photo_cache_dir(app)?;
     let photos = camera::list_photos(camera_id, &cache_dir);
     let total = photos.len();
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.list_photos",
         &format!("listed {total} photos for camera {camera_id}"),
@@ -94,21 +121,29 @@ fn list_photos(app: tauri::AppHandle, camera_id: &str) -> Result<PhotoStreamStar
 }
 
 #[tauri::command]
-fn cache_photo_preview(
+async fn cache_photo_preview(
     app: tauri::AppHandle,
+    camera_id: String,
+    photo_id: String,
+) -> Result<CachedPhotoPreview, String> {
+    run_blocking(move || cache_photo_preview_blocking(&app, &camera_id, &photo_id)).await
+}
+
+fn cache_photo_preview_blocking(
+    app: &tauri::AppHandle,
     camera_id: &str,
     photo_id: &str,
 ) -> Result<CachedPhotoPreview, String> {
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.cache_photo_preview",
         &format!("caching preview for photo {photo_id} from camera {camera_id}"),
     );
-    let cache_dir = camera::cache::photo_cache_dir(&app)?;
+    let cache_dir = camera::cache::photo_cache_dir(app)?;
     let preview = camera::cache_photo_preview(camera_id, photo_id, &cache_dir)?;
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.cache_photo_preview",
         &format!(
@@ -121,14 +156,26 @@ fn cache_photo_preview(
 }
 
 #[tauri::command]
-fn cache_photo_previews(
+async fn cache_photo_previews(
     app: tauri::AppHandle,
-    camera_id: &str,
+    camera_id: String,
     photo_ids: Vec<String>,
     preview_photo_ids: Vec<String>,
 ) -> Result<Vec<CachedPhotoPreview>, String> {
+    run_blocking(move || {
+        cache_photo_previews_blocking(&app, &camera_id, &photo_ids, &preview_photo_ids)
+    })
+    .await
+}
+
+fn cache_photo_previews_blocking(
+    app: &tauri::AppHandle,
+    camera_id: &str,
+    photo_ids: &[String],
+    preview_photo_ids: &[String],
+) -> Result<Vec<CachedPhotoPreview>, String> {
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.cache_photo_preview",
         &format!(
@@ -136,14 +183,15 @@ fn cache_photo_previews(
             photo_ids.len()
         ),
     );
-    let cache_dir = camera::cache::photo_cache_dir(&app)?;
-    let previews = camera::cache_photo_previews(camera_id, &photo_ids, &preview_photo_ids, &cache_dir)?;
+    let cache_dir = camera::cache::photo_cache_dir(app)?;
+    let previews =
+        camera::cache_photo_previews(camera_id, photo_ids, preview_photo_ids, &cache_dir)?;
     let cached_count = previews
         .iter()
         .filter(|preview| !preview.preview_url.is_empty() || !preview.thumbnail_url.is_empty())
         .count();
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.cache_photo_preview",
         &format!(
@@ -155,24 +203,34 @@ fn cache_photo_previews(
 }
 
 #[tauri::command]
-fn set_photo_rating(
+async fn set_photo_rating(
     app: tauri::AppHandle,
-    camera_id: &str,
+    camera_id: String,
     photo_id: String,
     rating: u8,
 ) -> Result<CameraPhoto, String> {
+    run_blocking(move || set_photo_rating_blocking(&app, &camera_id, &photo_id, rating)).await
+}
+
+fn set_photo_rating_blocking(
+    app: &tauri::AppHandle,
+    camera_id: &str,
+    photo_id: &str,
+    rating: u8,
+) -> Result<CameraPhoto, String> {
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.set_photo_rating",
         &format!("setting rating {rating} for photo {photo_id} on camera {camera_id}"),
     );
 
-    match camera::set_photo_rating(camera_id, &photo_id, rating) {
+    let cache_dir = camera::cache::photo_cache_dir(app)?;
+    match camera::set_photo_rating(camera_id, photo_id, rating, &cache_dir) {
         Ok(photo) => Ok(photo),
         Err(error) => {
             let _ = logging::write_client_log(
-                &app,
+                app,
                 LogLevel::Warn,
                 "backend.set_photo_rating",
                 &format!("failed setting rating for photo {photo_id}: {error}"),
@@ -183,14 +241,24 @@ fn set_photo_rating(
 }
 
 #[tauri::command]
-fn export_photos(
+async fn export_photos(
     app: tauri::AppHandle,
+    camera_id: String,
+    photo_ids: Vec<String>,
+    destination_dir: String,
+) -> Result<ExportPhotosSummary, String> {
+    run_blocking(move || export_photos_blocking(&app, &camera_id, photo_ids, &destination_dir))
+        .await
+}
+
+fn export_photos_blocking(
+    app: &tauri::AppHandle,
     camera_id: &str,
     photo_ids: Vec<String>,
     destination_dir: &str,
 ) -> Result<ExportPhotosSummary, String> {
     let _ = logging::write_client_log(
-        &app,
+        app,
         LogLevel::Info,
         "backend.export_photos",
         &format!(
@@ -203,7 +271,7 @@ fn export_photos(
     match &result {
         Ok(summary) => {
             let _ = logging::write_client_log(
-                &app,
+                app,
                 LogLevel::Info,
                 "backend.export_photos",
                 &format!(
@@ -214,7 +282,7 @@ fn export_photos(
         }
         Err(error) => {
             let _ = logging::write_client_log(
-                &app,
+                app,
                 LogLevel::Error,
                 "backend.export_photos",
                 &format!("export failed: {error}"),

@@ -35,7 +35,7 @@ browser it falls back to mock data; in Tauri it invokes Rust commands.
 
 ## Real-Camera Photo Mapping
 
-PTP or ImageCaptureCore image objects map into `CameraPhoto` as follows:
+PTP or ImageCaptureCore image objects map into `Photo` as follows:
 
 - `id`: stable app id derived from camera id and object handle.
 - `objectHandle`: provider object handle used for follow-up preview/download
@@ -60,7 +60,7 @@ PTP or ImageCaptureCore image objects map into `CameraPhoto` as follows:
 4. Route `set_photo_rating` through the macOS helper and ImageCaptureCore PTP
    pass-through. The helper sends MTP `SetObjectPropValue` for object property
    `Rating` to the selected camera object.
-5. Preserve the TypeScript `CameraPhoto` contract so UI code does not change.
+5. Preserve the TypeScript `Photo` contract so UI code does not change.
 6. Track the gphoto2/PTP backend as an opt-in provider inside the same Tauri app,
    not as a separate user-facing application. The backend must own one
    long-lived PTP session and serialize all camera operations because macOS

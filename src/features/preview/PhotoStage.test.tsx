@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { Filmstrip, PhotoStage } from "./PhotoStage";
 import { reviewImageClass } from "./styles";
 import { resolvePreviewSwapState } from "./previewSwap";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
-function photo(id: string, thumbnailUrl = "", previewUrl = ""): CameraPhoto {
+function photo(id: string, thumbnailUrl = "", previewUrl = ""): Photo {
   return {
     id,
     cameraId: "z6iii",

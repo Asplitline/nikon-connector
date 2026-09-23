@@ -111,7 +111,7 @@ lib/*.ts、sources/*/*Api.ts    边界层：Tauri invoke、格式化、通用工
 3. 它只是把数据摆到屏幕上吗？→ 是则属区域层或组件层
 
 `app/` 放的是「只服务于页面组装」的东西：跨领域的编排 hook
-（`useReviewState`、`useReviewKeyboard`）、容器级 props 分组（`app/types.ts`）、
+（`useReviewState`、`useReviewKeyboard`、`useCameraWorkspace`）、容器级 props 分组（`app/types.ts`）、
 以及像 `WorkspacePanel` 这样把多个 feature 组件拼在一起的区域组件。
 单个领域内部的组件仍留在自己的目录。
 
@@ -163,7 +163,12 @@ rg '<(header|figure|aside|nav|h2|h3)\b' src/app/App.tsx   # 应无输出
 
 | Hook | 位置 | 职责 |
 | --- | --- | --- |
-| `useCameraSession` | `sources/camera` | 扫描连接、枚举照片、预览缓存、写评级、导出原图 |
+| `useCameraWorkspace` | `app` | 持有照片目录，把相机来源的异步调用注入各 feature hook |
+| `usePhotoCatalog` | `features/catalog` | 照片目录状态的唯一持有者（由 app 层调用） |
+| `usePhotoRatings` | `features/catalog` | 评级与精选：乐观更新、本地持久化、写回来源失败回滚 |
+| `usePreviewCache` | `features/preview` | 预览缓存编排：140ms 防抖调度、在途去重、代次作废 |
+| `usePhotoExport` | `features/export` | 导出编排：校验目的地、调用来源导出、汇总导出状态 |
+| `useCameraSession` | `sources/camera` | 相机扫描与连接态、照片流订阅写入目录、状态栏文案 |
 | `useDiagnosticActions` | `sources/camera` | 打开图像捕捉、跳转 macOS 隐私设置、重新扫描 |
 | `useAppUpdates` | `features/settings` | 读取应用信息、检查/安装更新、导出诊断日志 |
 | `usePerformanceMetrics` | `features/performance` | 帧率与内存采样（当前未接入界面） |
@@ -171,8 +176,11 @@ rg '<(header|figure|aside|nav|h2|h3)\b' src/app/App.tsx   # 应无输出
 | `useGlobalErrorLog` | `app` | 未捕获错误与 promise rejection 落日志 |
 | `useReviewState` | `app` | 由目录与筛选条件推导审阅视图数据（纯派生，无副作用） |
 
-`useCameraSession` 目前仍把预览缓存、评级、导出与相机连接放在一起，是已知的
-待拆项：预览、评级、导出的编排应回到各自领域，来源目录只保留连接与枚举。
+目录归 app 层持有：`useCameraWorkspace` 调 `usePhotoCatalog` 创建目录，把
+`setCatalog` 分发给来源与各 feature hook。feature hook 需要的来源调用（生成预览、
+写评级、导出）以参数注入，类型由消费方 feature 自己声明为普通函数类型
+（`CachePhotoPreviews`、`WritePhotoRating`、`ExportPhotosFromSource`），feature 不 import
+`sources/*`。接入新来源时只在 app 层换注入，feature 不动。
 
 **返回对象的稳定性约定**：hook 返回对象字面量时，每次渲染都是新引用。
 调用方**不得**把整个 hook 返回值放进 `useEffect` / `useCallback` 的依赖数组——

@@ -114,6 +114,7 @@ pub fn set_photo_rating(
     camera_id: &str,
     photo_id: &str,
     rating: u8,
+    cache_dir: &std::path::Path,
 ) -> Result<CameraPhoto, String> {
     if rating > 5 {
         return Err("Rating must be between 0 and 5.".into());
@@ -122,9 +123,12 @@ pub fn set_photo_rating(
     #[cfg(target_os = "macos")]
     {
         if camera_id != "z6iii" {
-            return helper_bridge::set_photo_rating(camera_id, photo_id, rating);
+            return helper_bridge::set_photo_rating(camera_id, photo_id, rating, cache_dir);
         }
     }
+
+    #[cfg(not(target_os = "macos"))]
+    let _ = cache_dir;
 
     let mut photo = find_photo(photo_id).ok_or_else(|| "Photo not found.".to_string())?;
     if photo.camera_id != camera_id {

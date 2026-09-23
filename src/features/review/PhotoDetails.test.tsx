@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PhotoDetails } from "./PhotoDetails";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
-function photo(overrides: Partial<CameraPhoto> = {}): CameraPhoto {
+function photo(overrides: Partial<Photo> = {}): Photo {
   return {
     cameraId: "z6iii",
     capturedAt: "2026-08-31T10:15:00.000Z",

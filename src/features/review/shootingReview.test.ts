@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createShootingReview } from "./shootingReview";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
-const photos: CameraPhoto[] = [
+const photos: Photo[] = [
   {
     cameraId: "z6iii",
     capturedAt: "2026-08-31T07:24:00.000Z",

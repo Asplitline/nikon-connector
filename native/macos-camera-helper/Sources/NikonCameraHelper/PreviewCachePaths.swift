@@ -44,3 +44,35 @@ struct PreviewCachePaths {
         return "\(readablePrefix)-\(encodedIdentifier)"
     }
 }
+
+extension PreviewCachePaths {
+    // 句柄在换卡/格式化/删除后会被复用，键里带上文件大小与拍摄时间，
+    // 不同的照片即使句柄相同也落到不同的缓存文件
+    static func forCameraFile(
+        cameraId: String,
+        ptpObjectHandle: UInt32,
+        fileName: String,
+        fileSize: Int64,
+        creationDate: Date?,
+        cacheDirectory: URL
+    ) -> PreviewCachePaths {
+        let identifier = ptpObjectHandle == 0 ? fileName : String(ptpObjectHandle)
+        let capturedAt = creationDate.map { String(Int64($0.timeIntervalSince1970)) } ?? "none"
+        return PreviewCachePaths(
+            cameraId: cameraId,
+            fileIdentifier: "\(identifier)-s\(fileSize)-t\(capturedAt)",
+            cacheDirectory: cacheDirectory
+        )
+    }
+}
+
+enum PreviewCacheDirectory {
+    // set-rating 请求可能不带 cacheDir（当前 Rust 端就不带），此时退回本会话最近用过的缓存目录；
+    // 两者都没有就不查缓存，绝不去猜临时目录
+    static func resolve(requested: String?, lastUsed: URL?) -> URL? {
+        if let requested, !requested.isEmpty {
+            return URL(fileURLWithPath: requested, isDirectory: true)
+        }
+        return lastUsed
+    }
+}

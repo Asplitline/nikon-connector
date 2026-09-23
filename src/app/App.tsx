@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppDialogs } from "./AppDialogs";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { useAppUpdates } from "@/features/settings/useAppUpdates";
-import { useCameraSession } from "@/sources/camera/useCameraSession";
 import { useDiagnosticActions } from "@/sources/camera/useDiagnosticActions";
+import { useCameraWorkspace } from "./useCameraWorkspace";
 import { useGlobalErrorLog } from "./useGlobalErrorLog";
 import { useReviewKeyboard } from "./useReviewKeyboard";
 import { useReviewState } from "./useReviewState";
@@ -11,7 +11,7 @@ import type { ThemeMode } from "@/features/settings/types";
 import { getCatalogView, selectPhoto, selectPhotoByOffset } from "@/features/catalog/catalog";
 import type { PhotoCatalogFilter, PhotoCatalogSort } from "@/features/catalog/catalog";
 import type { ExportMode } from "@/features/export/exportPlan";
-import type { CameraPhoto, PickStatus, Rating } from "@/features/catalog/types";
+import type { Photo, PickStatus, Rating } from "@/features/catalog/types";
 import { applyZoomAction, createFitZoomState } from "@/features/preview/zoom";
 import type { PhotoZoomState, ZoomAction } from "@/features/preview/zoom";
 import { defaultLocale, type Locale, t } from "@/i18n";
@@ -42,13 +42,14 @@ function App() {
 
   // 业务副作用:全部封在 hook 内,容器层只消费结果
   useGlobalErrorLog();
-  const camera = useCameraSession(locale);
+  const { camera, catalog, photoExport, preview, ratings, setCatalog } =
+    useCameraWorkspace(locale);
   const updates = useAppUpdates(locale, camera.setStatus);
 
   // 派生视图数据:筛选排序、诊断、导出选区、复盘统计
   const review = useReviewState({
     activeCamera: camera.activeCamera,
-    catalog: camera.catalog,
+    catalog,
     connectionState: camera.connectionState,
     exportMode,
     filter: catalogFilter,
@@ -57,17 +58,12 @@ function App() {
     sort: catalogSort,
   });
 
-  // useCameraSession 每次渲染返回新对象字面量,直接依赖 camera 会让下面的
+  // 各 hook 每次渲染返回新对象字面量,直接依赖整个对象会让下面的
   // callback/effect 每渲染都失效;这里只取需要的稳定引用作为依赖
-  const {
-    loadCamera,
-    rebuildPreviewQueue,
-    runExport,
-    setCatalog,
-    setStatus,
-    updatePickStatus,
-    updateRating,
-  } = camera;
+  const { loadCamera, setStatus } = camera;
+  const { rebuildPreviewQueue } = preview;
+  const { updatePickStatus, updateRating } = ratings;
+  const { runExport } = photoExport;
 
   const { openImageCaptureApp, runAction } = useDiagnosticActions({
     locale,
@@ -133,12 +129,12 @@ function App() {
   );
 
   const handleRate = useCallback(
-    (photo: CameraPhoto, rating: Rating) => void updateRating(photo, rating),
+    (photo: Photo, rating: Rating) => void updateRating(photo, rating),
     [updateRating],
   );
 
   const handleMark = useCallback(
-    (photo: CameraPhoto, pickStatus: PickStatus) => updatePickStatus(photo, pickStatus),
+    (photo: Photo, pickStatus: PickStatus) => updatePickStatus(photo, pickStatus),
     [updatePickStatus],
   );
 
@@ -163,10 +159,10 @@ function App() {
       onExport: handleExport,
       onModeChange: setExportMode,
       selection: review.exportSelection,
-      status: camera.exportStatus,
+      status: photoExport.exportStatus,
     }),
     [
-      camera.exportStatus,
+      photoExport.exportStatus,
       exportDestination,
       exportMode,
       handleExport,
@@ -176,11 +172,11 @@ function App() {
 
   const library = useMemo(
     () => ({
-      photoCount: camera.catalog.photos.length,
+      photoCount: catalog.photos.length,
       ratedCount: review.ratedCount,
       visibleCount: review.visibleCount,
     }),
-    [camera.catalog.photos.length, review.ratedCount, review.visibleCount],
+    [catalog.photos.length, review.ratedCount, review.visibleCount],
   );
 
   const selection = useMemo(
@@ -234,7 +230,7 @@ function App() {
           onSelectPhoto={handleSelectPhoto}
           onToggleInspector={() => setInspectorOpen((open) => !open)}
           onZoomAction={handleZoomAction}
-          ratingError={camera.ratingError}
+          ratingError={ratings.ratingError}
           selection={selection}
           shootingReview={review.shootingReview}
           status={camera.status}

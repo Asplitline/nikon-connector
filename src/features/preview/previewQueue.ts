@@ -1,11 +1,11 @@
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 // 档位：网格只需要缩略图，loupe 需要大图。选中项要能从「只有缩略图」升到大图，
 // 否则渐进式细化（先出低档再换高档）无从实现。
 export type PreviewTier = "thumbnail" | "preview";
 
 export interface PreviewQueueItem {
-  photo: CameraPhoto;
+  photo: Photo;
   tier: PreviewTier;
 }
 
@@ -20,7 +20,7 @@ export interface PreviewVisibleWindow {
 }
 
 export interface PreviewQueueOptions {
-  photos: CameraPhoto[];
+  photos: Photo[];
   selectedPhotoId: string | null;
   inFlightPhotoIds: Set<string>;
   previewLookahead?: number;
@@ -34,7 +34,7 @@ export function createPreviewQueue({
   inFlightPhotoIds,
   previewLookahead,
   radius = 2,
-}: PreviewQueueOptions): CameraPhoto[] {
+}: PreviewQueueOptions): Photo[] {
   return createPreviewPlan({
     photos,
     selectedPhotoId,
@@ -115,7 +115,7 @@ export function createPreviewPlan({
 
 // 某张照片在给定档位上是否还需要请求
 export function needsTier(
-  photo: CameraPhoto,
+  photo: Photo,
   tier: PreviewTier,
   inFlightPhotoIds: Set<string>,
 ) {

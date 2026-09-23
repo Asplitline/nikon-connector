@@ -4,7 +4,7 @@ enum Command {
     case cachePhotoPreview(cameraId: String, photoId: String, cacheDir: String)
     case cachePhotoPreviews(cameraId: String, photoIds: [String], previewPhotoIds: [String], cacheDir: String)
     case exportPhotos(cameraId: String, destinationDir: String, photoIds: [String])
-    case setRating(cameraId: String, photoId: String, rating: Int)
+    case setRating(cameraId: String, photoId: String, rating: Int, cacheDir: String?)
 
     static func parse(_ args: [String]) throws -> Command {
         guard let name = args.first else { throw HelperError.message("Missing command.") }
@@ -42,7 +42,12 @@ enum Command {
             guard let rating = Int(ratingText), (0...5).contains(rating) else {
                 throw HelperError.message("Rating must be between 0 and 5.")
             }
-            return .setRating(cameraId: cameraId, photoId: photoId, rating: rating)
+            return .setRating(
+                cameraId: cameraId,
+                photoId: photoId,
+                rating: rating,
+                cacheDir: values(after: "--cache-dir", in: args).first
+            )
         default:
             throw HelperError.message("Unknown command: \(name).")
         }

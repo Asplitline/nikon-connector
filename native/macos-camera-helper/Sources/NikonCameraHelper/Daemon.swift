@@ -129,11 +129,12 @@ final class Daemon {
                 )
                 writeResponse(HelperResponse(id: request.id, type: .result, payload: summary))
 
-            case let .setRating(cameraId, photoId, rating):
+            case let .setRating(cameraId, photoId, rating, cacheDir):
                 let photo = try store.setRating(
                     cameraId: cameraId,
                     photoId: photoId,
                     rating: rating,
+                    cacheDir: cacheDir,
                     timeout: timeout
                 )
                 writeResponse(HelperResponse(id: request.id, type: .result, payload: photo))

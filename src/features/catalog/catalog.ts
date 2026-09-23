@@ -1,4 +1,4 @@
-import type { CameraPhoto, PhotoCatalogState, PickStatus, Rating } from "./types";
+import type { Photo, PhotoCatalogState, PickStatus, Rating } from "./types";
 
 export type PhotoCatalogFilter =
   | "all"
@@ -15,7 +15,7 @@ export interface PhotoCatalogViewOptions {
   sort: PhotoCatalogSort;
 }
 
-export function createPhotoCatalog(photos: CameraPhoto[]): PhotoCatalogState {
+export function createPhotoCatalog(photos: Photo[]): PhotoCatalogState {
   return {
     photos,
     selectedPhotoId: firstPreviewablePhoto(photos)?.id ?? photos[0]?.id ?? null,
@@ -26,7 +26,7 @@ export function createPhotoCatalog(photos: CameraPhoto[]): PhotoCatalogState {
 // 避免每来一批就把用户正在看的照片跳走
 export function replacePhotos(
   state: PhotoCatalogState,
-  photos: CameraPhoto[],
+  photos: Photo[],
 ): PhotoCatalogState {
   const keepsSelection =
     state.selectedPhotoId !== null &&
@@ -136,7 +136,7 @@ export function updatePhotoPreview(
 
 export function getSelectedPhoto(
   state: PhotoCatalogState,
-): CameraPhoto | undefined {
+): Photo | undefined {
   return state.photos.find((photo) => photo.id === state.selectedPhotoId);
 }
 
@@ -158,7 +158,7 @@ export function getCatalogView(
   };
 }
 
-function firstPreviewablePhoto(photos: CameraPhoto[]) {
+function firstPreviewablePhoto(photos: Photo[]) {
   return photos.find((photo) => photo.previewUrl || photo.thumbnailUrl);
 }
 
@@ -166,7 +166,7 @@ function clampIndex(index: number, length: number) {
   return Math.min(Math.max(index, 0), length - 1);
 }
 
-function matchesFilter(photo: CameraPhoto, filter: PhotoCatalogFilter) {
+function matchesFilter(photo: Photo, filter: PhotoCatalogFilter) {
   switch (filter) {
     case "unrated":
       return photo.rating === 0;
@@ -184,8 +184,8 @@ function matchesFilter(photo: CameraPhoto, filter: PhotoCatalogFilter) {
 }
 
 function comparePhotos(
-  left: CameraPhoto,
-  right: CameraPhoto,
+  left: Photo,
+  right: Photo,
   sort: PhotoCatalogSort,
 ) {
   switch (sort) {

@@ -10,9 +10,9 @@ import {
   updatePhotoPickStatus,
   updatePhotoRating,
 } from "./catalog";
-import type { CameraPhoto } from "./types";
+import type { Photo } from "./types";
 
-const photos: CameraPhoto[] = [
+const photos: Photo[] = [
   {
     id: "dsc-1001",
     cameraId: "z6iii",

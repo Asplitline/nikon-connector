@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { createConnectionDiagnostics } from "@/sources/camera/connectionDiagnostics";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { t } from "@/i18n";
 
-const photo: CameraPhoto = {
+const photo: Photo = {
   cameraId: "z6-3",
   capturedAt: "2026-08-31T07:24:00.000Z",
   fileName: "DSC_0490.JPG",

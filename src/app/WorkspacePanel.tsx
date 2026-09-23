@@ -29,7 +29,7 @@ import { ReviewControls } from "@/features/catalog/ReviewControls";
 import { ShootingReviewPanel } from "@/features/review/ShootingReviewPanel";
 import type { ShootingReview } from "@/features/review/shootingReview";
 import type { CameraConnectionState, CameraDevice } from "@/sources/camera/types";
-import type { CameraPhoto, PickStatus, PhotoCatalogState, Rating } from "@/features/catalog/types";
+import type { Photo, PickStatus, PhotoCatalogState, Rating } from "@/features/catalog/types";
 import { formatZoomLabel } from "@/features/preview/zoom";
 import type { PhotoZoomState, ZoomAction } from "@/features/preview/zoom";
 import type { Locale, t as translate } from "@/i18n";
@@ -50,7 +50,7 @@ type ReviewMode = "review" | "view";
 export interface WorkspaceSelection {
   catalogView: PhotoCatalogState;
   index: number;
-  photo: CameraPhoto | undefined;
+  photo: Photo | undefined;
 }
 
 export function WorkspacePanel({
@@ -97,13 +97,13 @@ export function WorkspacePanel({
   library: LibraryStats;
   locale: Locale;
   onNavigatePhoto: (offset: -1 | 1) => void;
-  onMark: (photo: CameraPhoto, status: PickStatus) => void;
+  onMark: (photo: Photo, status: PickStatus) => void;
   onDiagnosticAction: (kind: DiagnosticActionKind) => void;
   onOpenConnectionCheck: () => void;
   onOpenSettings: () => void;
   onPreviewWindowChange: (window: { endIndex: number; startIndex: number }) => void;
   onPrimaryDiagnosticAction: () => void;
-  onRate: (photo: CameraPhoto, rating: Rating) => void;
+  onRate: (photo: Photo, rating: Rating) => void;
   onSelectPhoto: (photoId: string) => void;
   onToggleInspector: () => void;
   onZoomAction: (action: ZoomAction) => void;

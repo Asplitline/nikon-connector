@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { CameraDevice } from "./types";
-import type { CameraPhoto, Rating } from "@/features/catalog/types";
+import type { Photo, Rating } from "@/features/catalog/types";
 
 const canUseTauri = () => "__TAURI_INTERNALS__" in window;
 
@@ -33,7 +33,7 @@ export async function listCameras(): Promise<CameraDevice[]> {
 
 export interface PhotoBatchEvent {
   cameraId: string;
-  photos: CameraPhoto[];
+  photos: Photo[];
   done: boolean;
 }
 
@@ -142,7 +142,7 @@ export async function setPhotoRating(
   cameraId: string,
   photoId: string,
   rating: Rating,
-): Promise<CameraPhoto> {
+): Promise<Photo> {
   if (!canUseTauri()) {
     const photo = mockPhotos.find(
       (item) => item.cameraId === cameraId && item.id === photoId,
@@ -154,7 +154,7 @@ export async function setPhotoRating(
     return photo;
   }
 
-  return invoke<CameraPhoto>("set_photo_rating", { cameraId, photoId, rating });
+  return invoke<Photo>("set_photo_rating", { cameraId, photoId, rating });
 }
 
 export async function exportPhotos(
@@ -191,7 +191,7 @@ const mockCameras: CameraDevice[] = [
   },
 ];
 
-const mockPhotos: CameraPhoto[] = [
+const mockPhotos: Photo[] = [
   {
     id: "dsc-6312",
     cameraId: "z6iii",

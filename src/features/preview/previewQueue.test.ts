@@ -7,9 +7,9 @@ import {
   previewLookaheadForWindow,
   previewRequestKey,
 } from "./previewQueue";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
-function photo(id: string, previewUrl = "", thumbnailUrl = ""): CameraPhoto {
+function photo(id: string, previewUrl = "", thumbnailUrl = ""): Photo {
   return {
     id,
     cameraId: "z6iii",

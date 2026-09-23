@@ -79,7 +79,8 @@ extension Command {
             return .setRating(
                 cameraId: try require(request.cameraId, "cameraId"),
                 photoId: try require(request.photoId, "photoId"),
-                rating: rating
+                rating: rating,
+                cacheDir: request.cacheDir
             )
         default:
             throw HelperError.message("Unknown command: \(request.cmd).")

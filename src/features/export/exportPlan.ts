@@ -1,4 +1,4 @@
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 export type ExportMode =
   | "picked"
@@ -12,9 +12,9 @@ export type ExportMode =
 
 export interface ExportSelectionInput {
   mode: ExportMode;
-  photos: CameraPhoto[];
+  photos: Photo[];
   selectedPhotoId: string | null;
-  visiblePhotos: CameraPhoto[];
+  visiblePhotos: Photo[];
 }
 
 export interface ExportSelection {
@@ -36,7 +36,7 @@ export function createExportSelection(
   };
 }
 
-export function estimateExportSize(photos: CameraPhoto[], photoIds: string[]) {
+export function estimateExportSize(photos: Photo[], photoIds: string[]) {
   const selected = new Set(photoIds);
   return photos.reduce(
     (total, photo) => total + (selected.has(photo.id) ? photo.sizeMb : 0),

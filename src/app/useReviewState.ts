@@ -8,13 +8,13 @@ import type { ExportMode, ExportSelection } from "@/features/export/exportPlan";
 import { createShootingReview } from "@/features/review/shootingReview";
 import type { ShootingReview } from "@/features/review/shootingReview";
 import type { CameraConnectionState, CameraDevice } from "@/sources/camera/types";
-import type { CameraPhoto, PhotoCatalogState } from "@/features/catalog/types";
+import type { Photo, PhotoCatalogState } from "@/features/catalog/types";
 import { type Locale, t } from "@/i18n";
 
 export interface ReviewState {
   // 经筛选与排序后的照片列表,以及其中的选中项
   catalogView: PhotoCatalogState;
-  selectedPhoto: CameraPhoto | undefined;
+  selectedPhoto: Photo | undefined;
   // 选中项在可见列表中的序号,从 1 开始;无选中时为 0
   selectedIndex: number;
   // 已连接真机且至少枚举到一张照片,才允许进入审阅态

@@ -11,7 +11,7 @@ import {
   shouldIgnorePhotoReviewShortcut,
 } from "./keyboard";
 import type { CameraConnectionState } from "@/sources/camera/types";
-import type { CameraPhoto, PickStatus, PhotoCatalogState, Rating } from "@/features/catalog/types";
+import type { Photo, PickStatus, PhotoCatalogState, Rating } from "@/features/catalog/types";
 import { applyZoomAction, createFitZoomState, type PhotoZoomState } from "@/features/preview/zoom";
 
 // 照片审阅快捷键：方向键/Home/End 换图，数字键评级，+ - F Z 控制缩放
@@ -29,11 +29,11 @@ export function useReviewKeyboard({
 }: {
   connectionState: CameraConnectionState;
   filter: PhotoCatalogFilter;
-  onMark: (photo: CameraPhoto, status: PickStatus) => void;
+  onMark: (photo: Photo, status: PickStatus) => void;
   onOpenComment: () => void;
-  onRate: (photo: CameraPhoto, rating: Rating) => void;
+  onRate: (photo: Photo, rating: Rating) => void;
   onToggleInspector: () => void;
-  selectedPhoto: CameraPhoto | undefined;
+  selectedPhoto: Photo | undefined;
   setCatalog: React.Dispatch<React.SetStateAction<PhotoCatalogState>>;
   setZoom: React.Dispatch<React.SetStateAction<PhotoZoomState>>;
   sort: PhotoCatalogSort;

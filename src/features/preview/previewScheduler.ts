@@ -56,7 +56,7 @@ export function createPreviewScheduler<T>({
     }
 
     // 调度器不吞业务错误的语义，但必须避免未处理的 rejection 打挂进程；
-    // 具体报错由 onFlush 自己 catch 后写日志（见 useCameraSession）
+    // 具体报错由 onFlush 自己 catch 后写日志（见 usePreviewCache）
     void Promise.resolve()
       .then(() => onFlush(next.payload))
       .catch(() => undefined);

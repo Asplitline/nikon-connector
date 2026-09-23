@@ -5,9 +5,10 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
     private let browser = ICDeviceBrowser()
     private var cameraDevices: [ICCameraDevice] = []
     private var initialScanFinished = false
-    private var contentCatalogFinished = false
-    private var downloadFinished = false
-    private var downloadError: Error?
+    private var catalogReadiness = CatalogReadinessTracker()
+    private var downloads = DownloadCompletionRegistry()
+    // set-rating 请求可能不带 cacheDir，退回本会话最近一次用过的缓存目录
+    private var lastCacheDirectory: URL?
     private var ratingTransactionId: UInt32 = 1
 
     // 常驻模式下浏览器与相机会话跨请求复用：设备扫描（实测占满整个 timeout，
@@ -69,9 +70,10 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         openSessionIfNeeded(camera, timeout: timeout)
 
         let cacheURL = URL(fileURLWithPath: cacheDir, isDirectory: true)
+        lastCacheDirectory = cacheURL
         let items = readableItems(for: camera)
         let files = cameraFiles(in: items)
-        log("list-photos catalogFinished=\(contentCatalogFinished) contentItems=\((camera.contents ?? []).count) mediaFiles=\((camera.mediaFiles ?? []).count) supportedFiles=\(files.count)")
+        log("list-photos catalogFinished=\(catalogReadiness.isFinished(for: cameraId)) contentItems=\((camera.contents ?? []).count) mediaFiles=\((camera.mediaFiles ?? []).count) supportedFiles=\(files.count)")
         logCameraState(camera, context: "list-photos-after-catalog")
         let shootingMetadata = shootingMetadataByFile(
             files: files,
@@ -148,6 +150,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         }
 
         let cacheURL = URL(fileURLWithPath: cacheDir, isDirectory: true)
+        lastCacheDirectory = cacheURL
         let cachedImages = cacheImages(
             for: files,
             from: camera,
@@ -192,7 +195,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
 
         openSessionIfNeeded(camera, timeout: timeout)
         let items = readableItems(for: camera)
-        log("export-photos catalogFinished=\(contentCatalogFinished) contentItems=\((camera.contents ?? []).count) mediaFiles=\((camera.mediaFiles ?? []).count)")
+        log("export-photos catalogFinished=\(catalogReadiness.isFinished(for: cameraId)) contentItems=\((camera.contents ?? []).count) mediaFiles=\((camera.mediaFiles ?? []).count)")
         logCameraState(camera, context: "export-photos-after-catalog")
 
         let destinationURL = URL(fileURLWithPath: destinationDir, isDirectory: true)
@@ -246,6 +249,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         cameraId: String,
         photoId: String,
         rating: Int,
+        cacheDir: String?,
         timeout: TimeInterval
     ) throws -> CameraPhoto {
         guard (0...5).contains(rating) else {
@@ -283,11 +287,9 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             timeout: timeout
         )
 
-        let cachedImages = existingCachedImages(
-            for: [file],
-            cameraId: cameraId,
-            in: URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        )
+        let cachedImages = PreviewCacheDirectory
+            .resolve(requested: cacheDir, lastUsed: lastCacheDirectory)
+            .map { existingCachedImages(for: [file], cameraId: cameraId, in: $0) } ?? [:]
         guard var photo = flatten(
             items: [file],
             cameraId: cameraId,
@@ -319,11 +321,12 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
     func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
         guard let camera = device as? ICCameraDevice else { return }
         cameraDevices.removeAll { $0 === camera }
+        catalogReadiness.markRemoved(for: cameraIdentifier(for: camera))
         log("device removed name=\(camera.name ?? "Unknown") id=\(cameraIdentifier(for: camera)) moreGoing=\(moreGoing)")
     }
 
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
-        contentCatalogFinished = true
+        catalogReadiness.markFinished(for: cameraIdentifier(for: device))
         let items = readableItems(for: device)
         log("content catalog ready name=\(device.name ?? "Unknown") items=\(items.count) supportedFiles=\(cameraFiles(in: items).count)")
     }
@@ -369,8 +372,12 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         options: [String: Any],
         contextInfo: UnsafeMutableRawPointer?
     ) {
-        downloadError = error
-        downloadFinished = true
+        let token = contextInfo.map { Int(bitPattern: $0) }
+        let errorMessage = error.map { String(describing: $0) }
+        guard let orphan = downloads.complete(token: token, errorMessage: errorMessage) else { return }
+        // 已超时放弃的下载迟到回调：目标文件可能写了一半，删掉免得后续 fileExists 把它当成缓存
+        log("late download callback ignored file=\(file.name ?? "Unknown") error=\(errorMessage ?? "none")")
+        removePartialDownload(at: orphan)
     }
 
     func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
@@ -380,7 +387,9 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
     func device(_ device: ICDevice, didOpenSessionWithError error: Error?) {
         if error != nil {
             log("open session failed name=\(device.name ?? "Unknown") error=\(String(describing: error))")
-            contentCatalogFinished = true
+            if let camera = device as? ICCameraDevice {
+                catalogReadiness.markFinished(for: cameraIdentifier(for: camera))
+            }
         } else {
             log("open session succeeded name=\(device.name ?? "Unknown")")
         }
@@ -398,32 +407,33 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
     }
 
     func didRemove(_ device: ICDevice) {
-        contentCatalogFinished = true
+        if let camera = device as? ICCameraDevice {
+            catalogReadiness.markRemoved(for: cameraIdentifier(for: camera))
+        }
         log("device removed during session name=\(device.name ?? "Unknown")")
     }
 
-    // 打开会话并等目录就绪。常驻模式下会话与目录只在首次付一次代价：
-    // 已打开的会话直接复用，contentCatalogFinished 也不再重置——目录完成回调
-    // 只会来一次，重置后再等就是等一个永不到来的回调。
+    // 打开会话并等这台相机自己的目录就绪。常驻模式下已打开且目录已就绪的会话直接复用；
+    // 会话已打开但目录还没到（上次等超时）就接着等，不重置——同一会话的完成回调只来一次。
+    // 只有真正新开会话时才重置为等待，新会话会再发一次 catalog-complete 回调。
     private func openSessionIfNeeded(_ camera: ICCameraDevice, timeout: TimeInterval) {
-        if keepsSessionAlive && camera.hasOpenSession && contentCatalogFinished {
+        let cameraId = cameraIdentifier(for: camera)
+        if keepsSessionAlive && camera.hasOpenSession && catalogReadiness.isFinished(for: cameraId) {
             return
         }
 
         if !camera.hasOpenSession {
-            if !keepsSessionAlive || !contentCatalogFinished {
-                contentCatalogFinished = false
-            }
+            catalogReadiness.beginSessionOpen(for: cameraId)
             camera.delegate = self
             camera.requestOpenSession()
         }
 
         let deadline = Date().addingTimeInterval(timeout)
-        while !contentCatalogFinished && Date() < deadline {
+        while catalogReadiness.isWaiting(for: cameraId) && Date() < deadline {
             RunLoop.current.run(mode: .default, before: min(deadline, Date().addingTimeInterval(0.1)))
         }
 
-        if !contentCatalogFinished && hasReadableItems(camera) {
+        if !catalogReadiness.isFinished(for: cameraId) && hasReadableItems(camera) {
             log("content catalog wait timed out; using partial readable items contents=\((camera.contents ?? []).count) mediaFiles=\((camera.mediaFiles ?? []).count)")
         }
     }
@@ -659,12 +669,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
 
         for file in filesToCache {
             guard let fileName = file.name else { continue }
-            let identifier = file.ptpObjectHandle == 0 ? fileName : String(file.ptpObjectHandle)
-            let cachePaths = PreviewCachePaths(
-                cameraId: cameraId,
-                fileIdentifier: identifier,
-                cacheDirectory: cacheURL
-            )
+            let cachePaths = previewCachePaths(for: file, fileName: fileName, cameraId: cameraId, in: cacheURL)
             let thumbnailURL = cachePaths.thumbnailURL
             let fileIdentifier = ObjectIdentifier(file)
 
@@ -737,12 +742,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
 
         for file in files {
             guard let fileName = file.name else { continue }
-            let identifier = file.ptpObjectHandle == 0 ? fileName : String(file.ptpObjectHandle)
-            let cachePaths = PreviewCachePaths(
-                cameraId: cameraId,
-                fileIdentifier: identifier,
-                cacheDirectory: cacheURL
-            )
+            let cachePaths = previewCachePaths(for: file, fileName: fileName, cameraId: cameraId, in: cacheURL)
             let thumbnailPath = cachePaths.existingThumbnailPath()
             let previewPath = cachePaths.existingDisplayPreviewPath()
 
@@ -758,6 +758,22 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
 
         log("existing-cached-images finished files=\(files.count) cachedEntries=\(paths.count)")
         return paths
+    }
+
+    private func previewCachePaths(
+        for file: ICCameraFile,
+        fileName: String,
+        cameraId: String,
+        in cacheURL: URL
+    ) -> PreviewCachePaths {
+        PreviewCachePaths.forCameraFile(
+            cameraId: cameraId,
+            ptpObjectHandle: file.ptpObjectHandle,
+            fileName: fileName,
+            fileSize: Int64(file.fileSize),
+            creationDate: file.creationDate,
+            cacheDirectory: cacheURL
+        )
     }
 
     private func previewSourceFiles(
@@ -828,8 +844,8 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         fileName: String,
         timeout: TimeInterval
     ) -> Bool {
-        downloadFinished = false
-        downloadError = nil
+        let destinationFile = destinationURL.appendingPathComponent(fileName)
+        let token = downloads.begin(destination: destinationFile)
         camera.requestDownloadFile(
             file,
             options: [
@@ -838,15 +854,45 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             ],
             downloadDelegate: self,
             didDownloadSelector: #selector(didDownloadFile(_:error:options:contextInfo:)),
-            contextInfo: nil
+            contextInfo: UnsafeMutableRawPointer(bitPattern: token)
         )
 
         let deadline = Date().addingTimeInterval(timeout)
-        while !downloadFinished && Date() < deadline {
+        while downloads.outcome(for: token) == nil && Date() < deadline {
             RunLoop.current.run(mode: .default, before: min(deadline, Date().addingTimeInterval(0.1)))
         }
 
-        return downloadFinished && downloadError == nil
+        switch downloads.takeOutcome(for: token) {
+        case .succeeded:
+            return true
+        case let .failed(message):
+            log("download failed file=\(fileName) error=\(message)")
+            removePartialDownload(at: destinationFile)
+            return false
+        case nil:
+            // 下载串行执行，超时的这次就是相机上唯一在途的下载
+            downloads.abandon(token: token)
+            camera.cancelDownload()
+            // cancelDownload 是异步的：短暂等它的取消回调落地，免得误伤紧接着发起的下一次下载。
+            // 1s 为经验值，未经真机校准；等不到也照常往下走
+            let cancelDeadline = Date().addingTimeInterval(1.0)
+            while downloads.isAbandoned(token) && Date() < cancelDeadline {
+                RunLoop.current.run(mode: .default, before: min(cancelDeadline, Date().addingTimeInterval(0.1)))
+            }
+            log("download timed out file=\(fileName) timeout=\(timeout)s")
+            removePartialDownload(at: destinationFile)
+            return false
+        }
+    }
+
+    // 调用方只在目标文件原本不存在时才下载，所以这里删的只会是本次写出的文件
+    private func removePartialDownload(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            log("failed to remove partial download path=\(url.path) error=\(error)")
+        }
     }
 
     private func sendRatingCommand(

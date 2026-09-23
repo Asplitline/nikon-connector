@@ -1,8 +1,10 @@
+import type { Dispatch, SetStateAction } from "react";
+
 export type Rating = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type PickStatus = "none" | "picked" | "rejected";
 
-export interface CameraPhoto {
+export interface Photo {
   id: string;
   cameraId: string;
   fileName: string;
@@ -27,6 +29,9 @@ export interface CameraPhoto {
 }
 
 export interface PhotoCatalogState {
-  photos: CameraPhoto[];
+  photos: Photo[];
   selectedPhotoId: string | null;
 }
+
+// 目录状态的 setter：来源 hook 与各 feature hook 都通过它写同一份目录
+export type SetPhotoCatalog = Dispatch<SetStateAction<PhotoCatalogState>>;

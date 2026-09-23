@@ -1,4 +1,4 @@
-import type { CameraPhoto, PickStatus, Rating } from "./types";
+import type { Photo, PickStatus, Rating } from "./types";
 
 type LocalRatings = Record<string, Rating>;
 type LocalPickStatuses = Record<string, Exclude<PickStatus, "none">>;
@@ -93,9 +93,9 @@ export function writeLocalPickStatus(
 }
 
 export function applyLocalRatings(
-  photos: CameraPhoto[],
+  photos: Photo[],
   ratings: LocalRatings,
-): CameraPhoto[] {
+): Photo[] {
   return photos.map((photo) => {
     const rating = ratings[photo.id];
     return rating === undefined ? photo : { ...photo, rating };
@@ -103,9 +103,9 @@ export function applyLocalRatings(
 }
 
 export function applyLocalPickStatuses(
-  photos: CameraPhoto[],
+  photos: Photo[],
   statuses: LocalPickStatuses,
-): CameraPhoto[] {
+): Photo[] {
   return photos.map((photo) => ({
     ...photo,
     pickStatus: statuses[photo.id] ?? photo.pickStatus ?? "none",

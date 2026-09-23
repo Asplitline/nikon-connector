@@ -1,5 +1,6 @@
-import { type Locale, t } from "@/i18n";
+import { type Locale, t, type TranslationKey } from "@/i18n";
 import type { PhotoCatalogFilter, PhotoCatalogSort } from "./catalog";
+import type { PickStatus } from "./types";
 
 export const catalogFilterOptions: PhotoCatalogFilter[] = [
   "all",
@@ -37,4 +38,15 @@ export function formatCatalogSort(sort: PhotoCatalogSort, locale: Locale) {
   };
 
   return labels[sort];
+}
+
+// 精选标记写入后的状态栏文案 key
+export function pickStatusMessageKey(status: PickStatus): TranslationKey {
+  const keys: Record<PickStatus, TranslationKey> = {
+    none: "status.pickCleared",
+    picked: "status.pickSaved",
+    rejected: "status.rejectSaved",
+  };
+
+  return keys[status];
 }

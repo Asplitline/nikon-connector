@@ -1,4 +1,4 @@
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 export interface ShootingReview {
   firstCapturedAt: string | null;
@@ -11,7 +11,7 @@ export interface ShootingReview {
   unrated: number;
 }
 
-export function createShootingReview(photos: CameraPhoto[]): ShootingReview {
+export function createShootingReview(photos: Photo[]): ShootingReview {
   const total = photos.length;
   const rated = photos.filter((photo) => photo.rating > 0).length;
   const keepers = photos.filter((photo) => photo.pickStatus === "picked").length;
@@ -32,7 +32,7 @@ export function createShootingReview(photos: CameraPhoto[]): ShootingReview {
   };
 }
 
-function countFormats(photos: CameraPhoto[]) {
+function countFormats(photos: Photo[]) {
   return photos.reduce<Record<string, number>>((formats, photo) => {
     formats[photo.fileType] = (formats[photo.fileType] ?? 0) + 1;
     return formats;

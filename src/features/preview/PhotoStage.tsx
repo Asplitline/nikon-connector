@@ -12,7 +12,7 @@ import {
 import { type Locale, t } from "@/i18n";
 import { writeAppLog } from "@/lib/appApi";
 import { imageSource } from "@/lib/format";
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 import type { PickStatus, Rating } from "@/features/catalog/types";
 import { computeWindowRange, scrollOffsetForIndex } from "./windowing";
 import {
@@ -59,7 +59,7 @@ export function PhotoStage({
   onMark: (status: PickStatus) => void;
   onRate: (rating: Rating) => void;
   onZoomAction: (action: ZoomAction) => void;
-  photo: CameraPhoto;
+  photo: Photo;
   zoom: PhotoZoomState;
   zoomLabel: string;
 }) {
@@ -192,7 +192,7 @@ function PhotoPreviewImage({
 }: {
   locale: Locale;
   onZoomAction: (action: ZoomAction) => void;
-  photo: CameraPhoto;
+  photo: Photo;
   zoom: PhotoZoomState;
 }) {
   const [pan, setPan] = useState<PhotoPanState>(createFitPanState);
@@ -435,7 +435,7 @@ export function Filmstrip({
   locale: Locale;
   onSelect: (photoId: string) => void;
   onVisibleWindowChange?: (window: { endIndex: number; startIndex: number }) => void;
-  photos: CameraPhoto[];
+  photos: Photo[];
   selectedPhotoId: string | null;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);

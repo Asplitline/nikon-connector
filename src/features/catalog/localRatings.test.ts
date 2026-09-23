@@ -8,9 +8,9 @@ import {
   writeLocalPickStatus,
   writeLocalRating,
 } from "./localRatings";
-import type { CameraPhoto } from "./types";
+import type { Photo } from "./types";
 
-const photos: CameraPhoto[] = [
+const photos: Photo[] = [
   {
     cameraId: "camera-1",
     capturedAt: "2026-08-31T10:15:00.000Z",

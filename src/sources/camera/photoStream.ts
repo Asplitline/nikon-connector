@@ -1,11 +1,11 @@
-import type { CameraPhoto } from "@/features/catalog/types";
+import type { Photo } from "@/features/catalog/types";
 
 // 渐进式照片投递的纯合并逻辑：后端分批推送，前端边收边渲染，
 // 首屏不必等整卡枚举完成。放在纯模块里以便在 node 环境完整单测。
 
 export interface PhotoStreamState {
   // 已收到的照片，按到达顺序累积
-  photos: CameraPhoto[];
+  photos: Photo[];
   // 后端是否已声明本次枚举结束
   done: boolean;
   // 枚举过程中的错误（有错也保留已收到的部分）
@@ -13,7 +13,7 @@ export interface PhotoStreamState {
 }
 
 export interface PhotoBatch {
-  photos: CameraPhoto[];
+  photos: Photo[];
   // 后端标记这是最后一批
   done?: boolean;
 }
@@ -62,7 +62,7 @@ export function markPhotoStreamFailed(
 
 // 空字符串代表「这一档还没缓存」，不能覆盖已有地址；
 // 与 catalog.updatePhotoPreview 的 || 回退语义保持一致
-function mergePhoto(current: CameraPhoto, incoming: CameraPhoto): CameraPhoto {
+function mergePhoto(current: Photo, incoming: Photo): Photo {
   return {
     ...current,
     ...incoming,
