@@ -3,8 +3,10 @@ enum Command {
     case listPhotos(cameraId: String, cacheDir: String)
     case cachePhotoPreview(cameraId: String, photoId: String, cacheDir: String)
     case cachePhotoPreviews(cameraId: String, photoIds: [String], previewPhotoIds: [String], cacheDir: String)
+    case loadPhotoShootingMetadata(cameraId: String, photoIds: [String])
     case exportPhotos(cameraId: String, destinationDir: String, photoIds: [String])
     case setRating(cameraId: String, photoId: String, rating: Int, cacheDir: String?)
+    case setComment(cameraId: String, photoId: String, comment: String)
 
     static func parse(_ args: [String]) throws -> Command {
         guard let name = args.first else { throw HelperError.message("Missing command.") }
@@ -29,6 +31,11 @@ enum Command {
                 previewPhotoIds: values(after: "--preview-photo-id", in: args),
                 cacheDir: try value(after: "--cache-dir", in: args)
             )
+        case "load-photo-shooting-metadata":
+            return .loadPhotoShootingMetadata(
+                cameraId: try value(after: "--camera-id", in: args),
+                photoIds: values(after: "--photo-id", in: args)
+            )
         case "export-photos":
             return .exportPhotos(
                 cameraId: try value(after: "--camera-id", in: args),
@@ -47,6 +54,12 @@ enum Command {
                 photoId: photoId,
                 rating: rating,
                 cacheDir: values(after: "--cache-dir", in: args).first
+            )
+        case "set-comment":
+            return .setComment(
+                cameraId: try value(after: "--camera-id", in: args),
+                photoId: try value(after: "--photo-id", in: args),
+                comment: try value(after: "--comment", in: args)
             )
         default:
             throw HelperError.message("Unknown command: \(name).")

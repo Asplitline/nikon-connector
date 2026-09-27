@@ -28,6 +28,16 @@ struct CameraPhoto: Codable {
     let focalLength: String?
     let iso: Int?
     let shutterSpeed: String?
+    var comment: String?
+    let focusOverlay: FocusOverlay?
+}
+
+struct FocusOverlay: Codable, Equatable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+    let source: String
 }
 
 struct CommandError: Codable {
@@ -38,6 +48,16 @@ struct CachedPhotoPreview: Codable {
     let photoId: String
     let previewUrl: String
     let thumbnailUrl: String
+}
+
+struct PhotoShootingMetadata: Codable {
+    let photoId: String
+    let aperture: String?
+    let comment: String?
+    let exposureCompensation: String?
+    let focalLength: String?
+    let iso: Int?
+    let shutterSpeed: String?
 }
 
 struct ExportPhotosSummary: Codable {

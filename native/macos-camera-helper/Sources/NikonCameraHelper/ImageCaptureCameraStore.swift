@@ -79,6 +79,11 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             files: files,
             timeout: min(2.0, max(0.5, timeout / 4.0))
         )
+        let cameraComments = commentsByFile(
+            files: files,
+            from: camera,
+            timeout: min(2.0, max(0.5, timeout / 4.0))
+        )
         let cachedImages = InitialCatalogLoadPolicy.shouldWarmCameraImages
             ? cacheImages(
                 for: files,
@@ -94,6 +99,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             items: items,
             cameraId: cameraId,
             shootingMetadata: shootingMetadata,
+            cameraComments: cameraComments,
             cachedImages: cachedImages
         )
         closeSessionIfNeeded(camera)
@@ -302,6 +308,73 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         return photo
     }
 
+    func loadPhotoShootingMetadata(
+        cameraId: String,
+        photoIds: [String],
+        timeout: TimeInterval
+    ) -> [PhotoShootingMetadata] {
+        guard !photoIds.isEmpty else {
+            return []
+        }
+
+        log("load-photo-shooting-metadata started cameraId=\(cameraId) count=\(photoIds.count) timeout=\(timeout)s")
+        startBrowser(timeout: timeout)
+        defer { stopBrowser() }
+
+        guard let camera = cameraDevices.first(where: { cameraIdentifier(for: $0) == cameraId }) else {
+            log("load-photo-shooting-metadata camera not found cameraId=\(cameraId)")
+            return []
+        }
+
+        openSessionIfNeeded(camera, timeout: timeout)
+        defer { closeSessionIfNeeded(camera) }
+
+        let requestedIds = Set(photoIds)
+        let files = cameraFiles(in: readableItems(for: camera)).filter { file in
+            requestedIds.contains(photoIdentifier(for: file, cameraId: cameraId))
+        }
+        let metadataByFile = shootingMetadataByFile(files: files, timeout: max(2.0, timeout))
+        let metadata = files.map { file -> PhotoShootingMetadata in
+            let shootingMetadata = metadataByFile[ObjectIdentifier(file)]
+            return PhotoShootingMetadata(
+                photoId: photoIdentifier(for: file, cameraId: cameraId),
+                aperture: shootingMetadata?.aperture,
+                comment: shootingMetadata?.comment,
+                exposureCompensation: shootingMetadata?.exposureCompensation,
+                focalLength: shootingMetadata?.focalLength,
+                iso: shootingMetadata?.iso,
+                shutterSpeed: shootingMetadata?.shutterSpeed
+            )
+        }
+
+        log("load-photo-shooting-metadata finished cameraId=\(cameraId) resolved=\(metadata.count)")
+        return metadata
+    }
+
+    func setComment(
+        cameraId: String,
+        photoId: String,
+        comment: String,
+        timeout: TimeInterval
+    ) throws -> CameraPhoto {
+        log("set-comment started cameraId=\(cameraId) photoId=\(photoId) commentLength=\(comment.count) timeout=\(timeout)s")
+        let (camera, file) = try cameraAndFile(cameraId: cameraId, photoId: photoId, timeout: timeout)
+        defer { closeSessionIfNeeded(camera) }
+        try sendCommentCommand(
+            camera: camera,
+            objectHandle: file.ptpObjectHandle,
+            comment: comment,
+            timeout: timeout
+        )
+
+        guard var photo = flatten(items: [file], cameraId: cameraId, cachedImages: [:]).first else {
+            throw HelperError.message("Photo not found.")
+        }
+        photo.comment = comment
+        log("set-comment finished cameraId=\(cameraId) photoId=\(photoId) commentLength=\(comment.count)")
+        return photo
+    }
+
     func deviceBrowser(_ browser: ICDeviceBrowser, didAdd device: ICDevice, moreComing: Bool) {
         if let camera = device as? ICCameraDevice {
             camera.delegate = self
@@ -491,6 +564,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         cameraId: String,
         storageId: String? = nil,
         shootingMetadata: [ObjectIdentifier: ShootingMetadata] = [:],
+        cameraComments: [ObjectIdentifier: String] = [:],
         cachedImages: [ObjectIdentifier: CachedImagePaths]
     ) -> [CameraPhoto] {
         items.flatMap { item in
@@ -500,6 +574,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
                     cameraId: cameraId,
                     storageId: storageId ?? folder.name,
                     shootingMetadata: shootingMetadata,
+                    cameraComments: cameraComments,
                     cachedImages: cachedImages
                 )
             }
@@ -514,6 +589,7 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             let capturedAt = file.creationDate.map { ISO8601DateFormatter().string(from: $0) } ?? ""
             let cachedImage = cachedImages[ObjectIdentifier(file)]
             let metadata = shootingMetadata[ObjectIdentifier(file)]
+            let comment = cameraComments[ObjectIdentifier(file)] ?? metadata?.comment
             return [CameraPhoto(
                 id: photoIdentifier(for: file, cameraId: cameraId),
                 cameraId: cameraId,
@@ -534,9 +610,44 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
                 exposureCompensation: metadata?.exposureCompensation,
                 focalLength: metadata?.focalLength,
                 iso: metadata?.iso,
-                shutterSpeed: metadata?.shutterSpeed
+                shutterSpeed: metadata?.shutterSpeed,
+                comment: comment,
+                focusOverlay: metadata?.focusOverlay
             )]
         }
+    }
+
+    private func commentsByFile(
+        files: [ICCameraFile],
+        from camera: ICCameraDevice,
+        timeout: TimeInterval
+    ) -> [ObjectIdentifier: String] {
+        guard camera.capabilities.contains(ICDeviceCapability.cameraDeviceCanAcceptPTPCommands.rawValue) else {
+            return [:]
+        }
+
+        let deadline = Date().addingTimeInterval(timeout)
+        var comments: [ObjectIdentifier: String] = [:]
+
+        for file in files {
+            guard Date() < deadline, file.ptpObjectHandle != 0 else { continue }
+            let remaining = max(0.05, deadline.timeIntervalSinceNow)
+            do {
+                let comment = try readComment(
+                    camera: camera,
+                    objectHandle: file.ptpObjectHandle,
+                    timeout: remaining
+                )
+                if !comment.isEmpty {
+                    comments[ObjectIdentifier(file)] = comment
+                }
+            } catch {
+                log("comment read failed file=\(file.name ?? "Unknown") error=\(error)")
+            }
+        }
+
+        log("comment read finished files=\(files.count) comments=\(comments.count)")
+        return comments
     }
 
     private func shootingMetadataByFile(
@@ -895,6 +1006,59 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
         }
     }
 
+    private func cameraAndFile(
+        cameraId: String,
+        photoId: String,
+        timeout: TimeInterval
+    ) throws -> (ICCameraDevice, ICCameraFile) {
+        startBrowser(timeout: timeout)
+        defer { stopBrowser() }
+
+        guard let camera = cameraDevices.first(where: { cameraIdentifier(for: $0) == cameraId }) else {
+            throw HelperError.message("Camera not found.")
+        }
+
+        openSessionIfNeeded(camera, timeout: timeout)
+
+        guard camera.capabilities.contains(ICDeviceCapability.cameraDeviceCanAcceptPTPCommands.rawValue) else {
+            closeSessionIfNeeded(camera)
+            throw HelperError.message("Camera does not accept PTP commands.")
+        }
+
+        let files = cameraFiles(in: readableItems(for: camera))
+        guard let file = files.first(where: { photoIdentifier(for: $0, cameraId: cameraId) == photoId }) else {
+            closeSessionIfNeeded(camera)
+            throw HelperError.message("Photo not found.")
+        }
+
+        guard file.ptpObjectHandle != 0 else {
+            closeSessionIfNeeded(camera)
+            throw HelperError.message("Photo cannot be edited because it has no PTP object handle.")
+        }
+
+        return (camera, file)
+    }
+
+    private func readComment(
+        camera: ICCameraDevice,
+        objectHandle: UInt32,
+        timeout: TimeInterval
+    ) throws -> String {
+        let transactionId = nextRatingTransactionId()
+        let command = PTPRatingCommand.getCommentCommand(
+            objectHandle: objectHandle,
+            transactionId: transactionId
+        )
+        let (response, data) = try sendPTPCommand(
+            camera: camera,
+            command: command,
+            payload: nil,
+            timeout: timeout
+        )
+        try PTPRatingCommand.validateResponse(response)
+        return PTPRatingCommand.parseCommentPayload(data)
+    }
+
     private func sendRatingCommand(
         camera: ICCameraDevice,
         objectHandle: UInt32,
@@ -907,26 +1071,64 @@ final class ImageCaptureCameraStore: NSObject, ICDeviceBrowserDelegate, ICCamera
             transactionId: transactionId
         )
         let payload = PTPRatingCommand.ratingPayload(rating)
+        let (response, _) = try sendPTPCommand(
+            camera: camera,
+            command: command,
+            payload: payload,
+            timeout: timeout
+        )
+        try PTPRatingCommand.validateResponse(response)
+    }
+
+    private func sendCommentCommand(
+        camera: ICCameraDevice,
+        objectHandle: UInt32,
+        comment: String,
+        timeout: TimeInterval
+    ) throws {
+        let transactionId = nextRatingTransactionId()
+        let command = PTPRatingCommand.setCommentCommand(
+            objectHandle: objectHandle,
+            transactionId: transactionId
+        )
+        let payload = PTPRatingCommand.commentPayload(comment)
+        let (response, _) = try sendPTPCommand(
+            camera: camera,
+            command: command,
+            payload: payload,
+            timeout: timeout
+        )
+        try PTPRatingCommand.validateResponse(response)
+    }
+
+    private func sendPTPCommand(
+        camera: ICCameraDevice,
+        command: Data,
+        payload: Data?,
+        timeout: TimeInterval
+    ) throws -> (response: Data, data: Data) {
         let group = DispatchGroup()
         var response = Data()
+        var data = Data()
         var commandError: Error?
 
         group.enter()
         camera.requestSendPTPCommand(command, outData: payload) { responseData, ptpResponseData, error in
             commandError = error
-            response = responseData.isEmpty ? ptpResponseData : responseData
+            response = responseData
+            data = ptpResponseData
             group.leave()
         }
 
         if group.wait(timeout: .now() + timeout) == .timedOut {
-            throw HelperError.message("Timed out writing rating to camera.")
+            throw HelperError.message("Timed out sending PTP command to camera.")
         }
 
         if let commandError {
-            throw HelperError.message("Failed to write rating to camera: \(commandError.localizedDescription)")
+            throw HelperError.message("Camera PTP command failed: \(commandError.localizedDescription)")
         }
 
-        try PTPRatingCommand.validateResponse(response)
+        return (response, data)
     }
 
     private func nextRatingTransactionId() -> UInt32 {

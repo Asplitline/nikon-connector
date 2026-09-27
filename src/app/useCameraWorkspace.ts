@@ -2,7 +2,12 @@ import { usePhotoCatalog } from "@/features/catalog/usePhotoCatalog";
 import { usePhotoRatings } from "@/features/catalog/usePhotoRatings";
 import { usePhotoExport } from "@/features/export/usePhotoExport";
 import { usePreviewCache } from "@/features/preview/usePreviewCache";
-import { cachePhotoPreviews, exportPhotos, setPhotoRating } from "@/sources/camera/cameraApi";
+import {
+  cachePhotoPreviews,
+  exportPhotos,
+  setPhotoComment,
+  setPhotoRating,
+} from "@/sources/camera/cameraApi";
 import { useCameraSession } from "@/sources/camera/useCameraSession";
 import type { Locale } from "@/i18n";
 
@@ -14,7 +19,7 @@ import type { Locale } from "@/i18n";
  */
 export function useCameraWorkspace(locale: Locale) {
   const { catalog, setCatalog } = usePhotoCatalog();
-  const camera = useCameraSession({ locale, setCatalog });
+  const camera = useCameraSession({ catalog, locale, setCatalog });
   const { activeCamera, setStatus } = camera;
 
   const preview = usePreviewCache({
@@ -26,6 +31,7 @@ export function useCameraWorkspace(locale: Locale) {
     locale,
     onStatusMessage: setStatus,
     setCatalog,
+    writeComment: setPhotoComment,
     writeRating: setPhotoRating,
   });
   const photoExport = usePhotoExport({

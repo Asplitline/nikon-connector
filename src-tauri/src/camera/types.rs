@@ -30,8 +30,20 @@ pub struct CameraPhoto {
     pub aperture: Option<String>,
     pub exposure_compensation: Option<String>,
     pub focal_length: Option<String>,
+    pub focus_overlay: Option<FocusOverlay>,
     pub iso: Option<u32>,
     pub shutter_speed: Option<String>,
+    pub comment: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FocusOverlay {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub source: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -40,6 +52,19 @@ pub struct CachedPhotoPreview {
     pub photo_id: String,
     pub preview_url: String,
     pub thumbnail_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoShootingMetadata {
+    pub photo_id: String,
+    pub aperture: Option<String>,
+    pub comment: Option<String>,
+    pub exposure_compensation: Option<String>,
+    pub focal_length: Option<String>,
+    pub focus_overlay: Option<FocusOverlay>,
+    pub iso: Option<u32>,
+    pub shutter_speed: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

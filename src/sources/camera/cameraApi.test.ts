@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cachePhotoPreview,
   cachePhotoPreviews,
+  loadPhotoShootingMetadata,
   openImageCapture,
+  setPhotoComment,
   setPhotoRating,
   type PhotoBatchEvent,
   streamPhotos,
@@ -144,6 +146,27 @@ describe("camera api", () => {
     });
   });
 
+  it("loads selected photo shooting metadata through one native command", async () => {
+    invokeMock.mockResolvedValue([
+      {
+        aperture: "f/2.8",
+        exposureCompensation: "-0.3 EV",
+        focalLength: "70 mm",
+        iso: 400,
+        photoId: "photo-1",
+        shutterSpeed: "1/500",
+      },
+    ]);
+
+    const metadata = await loadPhotoShootingMetadata("camera-1", ["photo-1"]);
+
+    expect(metadata[0].aperture).toBe("f/2.8");
+    expect(invoke).toHaveBeenCalledWith("load_photo_shooting_metadata", {
+      cameraId: "camera-1",
+      photoIds: ["photo-1"],
+    });
+  });
+
   it("sends the camera id when setting a photo rating", async () => {
     invokeMock.mockResolvedValue({
       cameraId: "camera-1",
@@ -165,6 +188,31 @@ describe("camera api", () => {
       cameraId: "camera-1",
       photoId: "camera-1:1001",
       rating: 5,
+    });
+  });
+
+  it("sends the camera id when setting a photo comment", async () => {
+    invokeMock.mockResolvedValue({
+      cameraId: "camera-1",
+      capturedAt: "2026-08-31T10:15:00.000Z",
+      comment: "keeper",
+      fileName: "DSC_1001.JPG",
+      fileType: "jpg",
+      height: 4024,
+      id: "camera-1:1001",
+      previewUrl: "",
+      rating: 0,
+      sizeMb: 18.4,
+      thumbnailUrl: "",
+      width: 6048,
+    });
+
+    await setPhotoComment("camera-1", "camera-1:1001", "keeper");
+
+    expect(invoke).toHaveBeenCalledWith("set_photo_comment", {
+      cameraId: "camera-1",
+      comment: "keeper",
+      photoId: "camera-1:1001",
     });
   });
 });

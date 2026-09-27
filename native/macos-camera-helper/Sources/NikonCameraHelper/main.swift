@@ -45,6 +45,8 @@ do {
         writeJSON(store.cachePhotoPreview(cameraId: cameraId, photoId: photoId, cacheDir: cacheDir, timeout: 8.0))
     case let .cachePhotoPreviews(cameraId, photoIds, previewPhotoIds, cacheDir):
         writeJSON(store.cachePhotoPreviews(cameraId: cameraId, photoIds: photoIds, previewPhotoIds: previewPhotoIds, cacheDir: cacheDir, timeout: 8.0))
+    case let .loadPhotoShootingMetadata(cameraId, photoIds):
+        writeJSON(store.loadPhotoShootingMetadata(cameraId: cameraId, photoIds: photoIds, timeout: 8.0))
     case let .exportPhotos(cameraId, destinationDir, photoIds):
         writeJSON(store.exportPhotos(cameraId: cameraId, destinationDir: destinationDir, photoIds: photoIds, timeout: 30.0))
     case let .setRating(cameraId, photoId, rating, cacheDir):
@@ -54,6 +56,18 @@ do {
                 photoId: photoId,
                 rating: rating,
                 cacheDir: cacheDir,
+                timeout: 8.0
+            ))
+        } catch HelperError.message(let message) {
+            writeJSON(CommandError(error: message))
+            exit(EXIT_FAILURE)
+        }
+    case let .setComment(cameraId, photoId, comment):
+        do {
+            writeJSON(try store.setComment(
+                cameraId: cameraId,
+                photoId: photoId,
+                comment: comment,
                 timeout: 8.0
             ))
         } catch HelperError.message(let message) {

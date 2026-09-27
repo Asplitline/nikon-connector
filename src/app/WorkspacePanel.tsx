@@ -62,6 +62,7 @@ export function WorkspacePanel({
   exportControls,
   inspectorOpen,
   initialReviewMode = "review",
+  initialShortcutsVisible = false,
   isRatingDisabled,
   isReviewReady,
   library,
@@ -73,6 +74,7 @@ export function WorkspacePanel({
   onOpenSettings,
   onPreviewWindowChange,
   onPrimaryDiagnosticAction,
+  onComment,
   onRate,
   onSelectPhoto,
   onToggleInspector,
@@ -92,6 +94,7 @@ export function WorkspacePanel({
   exportControls: ExportControls;
   inspectorOpen: boolean;
   initialReviewMode?: ReviewMode;
+  initialShortcutsVisible?: boolean;
   isRatingDisabled: boolean;
   isReviewReady: boolean;
   library: LibraryStats;
@@ -103,6 +106,7 @@ export function WorkspacePanel({
   onOpenSettings: () => void;
   onPreviewWindowChange: (window: { endIndex: number; startIndex: number }) => void;
   onPrimaryDiagnosticAction: () => void;
+  onComment: (photo: Photo, comment: string) => void;
   onRate: (photo: Photo, rating: Rating) => void;
   onSelectPhoto: (photoId: string) => void;
   onToggleInspector: () => void;
@@ -117,13 +121,22 @@ export function WorkspacePanel({
   const [activeDrawer, setActiveDrawer] = useState<"camera" | "export" | null>(null);
   const [isFilmstripOpen, setIsFilmstripOpen] = useState(false);
   const [reviewMode, setReviewMode] = useState<ReviewMode>(initialReviewMode);
+  const [shortcutsVisible, setShortcutsVisible] = useState(initialShortcutsVisible);
   // 审阅态与选中照片同时成立才渲染照片相关 UI，避免各处重复判空
   const reviewPhoto = isReviewReady ? selection.photo : undefined;
   const isViewMode = reviewMode === "view" && Boolean(reviewPhoto);
   const isFilmstripVisible = isFilmstripOpen && !isViewMode;
   const title = reviewPhoto ? reviewPhoto.fileName : tr("connection.connectCamera");
-  const totalCount = selection.catalogView.photos.length;
-  const isFiltered = library.visibleCount !== library.photoCount;
+  const loadedVisibleCount = selection.catalogView.photos.length;
+  const isFiltered = library.visibleCount !== library.loadedPhotoCount;
+  const totalCount = isFiltered ? loadedVisibleCount : library.photoCount;
+  const loadProgressLabel =
+    reviewPhoto && library.isLoadingPhotos && library.photoCount > library.loadedPhotoCount
+      ? tr("review.loadingProgress", {
+          loaded: library.loadedPhotoCount,
+          total: library.photoCount,
+        })
+      : "";
   const counterLabel =
     reviewPhoto && totalCount > 0
       ? isFiltered
@@ -186,6 +199,10 @@ export function WorkspacePanel({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Alt" && !shouldIgnorePhotoReviewShortcut(event.target)) {
+        setShortcutsVisible(true);
+      }
+
       if (!reviewPhoto || shouldIgnorePhotoReviewShortcut(event.target)) {
         return;
       }
@@ -210,10 +227,24 @@ export function WorkspacePanel({
     }
 
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleBlur);
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleBlur);
     };
+
+    function handleKeyUp(event: KeyboardEvent) {
+      if (event.key === "Alt") {
+        setShortcutsVisible(false);
+      }
+    }
+
+    function handleBlur() {
+      setShortcutsVisible(false);
+    }
   }, [isViewMode, reviewPhoto]);
 
   return (
@@ -265,9 +296,16 @@ export function WorkspacePanel({
               ) : null}
             </div>
             {counterLabel ? (
-              <p className="mt-1 text-[11px] font-ui-600 leading-none tabular-nums text-[color-mix(in_oklch,var(--app-ink)_50%,transparent)]">
-                {counterLabel}
-              </p>
+              <div className="mt-1 flex min-w-0 items-center justify-center gap-2">
+                <p className="text-[11px] font-ui-600 leading-none tabular-nums text-[color-mix(in_oklch,var(--app-ink)_50%,transparent)]">
+                  {counterLabel}
+                </p>
+                {loadProgressLabel ? (
+                  <span className="inline-flex h-4 shrink-0 items-center rounded-[4px] border border-line px-1.5 text-[10px] font-ui-700 leading-none text-muted">
+                    {loadProgressLabel}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -275,17 +313,18 @@ export function WorkspacePanel({
         <div className="flex min-w-0 items-center justify-end gap-2">
           <button
             aria-label={tr("app.details")}
-            className={toolbarIconButtonClass}
+            className={`${toolbarIconButtonClass} relative`}
             onClick={onToggleInspector}
             title={tr("app.details")}
             type="button"
           >
             <Info aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+            <ShortcutHint label="I" visible={shortcutsVisible} />
           </button>
           {reviewPhoto ? (
             <button
               aria-label={tr("review.enterViewMode")}
-              className={toolbarIconButtonClass}
+              className={`${toolbarIconButtonClass} relative`}
               onClick={() => {
                 setActiveDrawer(null);
                 setReviewMode("view");
@@ -294,6 +333,7 @@ export function WorkspacePanel({
               type="button"
             >
               <Maximize2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              <ShortcutHint label="V" visible={shortcutsVisible} />
             </button>
           ) : null}
           {reviewPhoto ? (
@@ -307,7 +347,7 @@ export function WorkspacePanel({
           ) : null}
           <button
             aria-label={tr("settings.settings")}
-            className={toolbarIconButtonClass}
+            className={`${toolbarIconButtonClass} relative`}
             onClick={onOpenSettings}
             title={tr("settings.settings")}
             type="button"
@@ -333,6 +373,7 @@ export function WorkspacePanel({
             onRate={(rating) => onRate(reviewPhoto, rating)}
             onZoomAction={onZoomAction}
             photo={reviewPhoto}
+            shortcutsVisible={shortcutsVisible}
             zoom={zoom}
             zoomLabel={formatZoomLabel(zoom, locale)}
           />
@@ -352,26 +393,32 @@ export function WorkspacePanel({
           className="row-start-1 flex min-w-0 items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--app-line)_34%,transparent)] bg-[color-mix(in_oklch,var(--app-canvas)_76%,transparent)] px-3 text-on-image/62"
           data-view-mode-rail="true"
         >
-          {viewCounterLabel ? (
-            <div
-              aria-label={tr("review.viewCounter", {
-                index: selection.index,
-                total: totalCount,
-              })}
-              className="text-ui-xs font-ui-760 tabular-nums"
+          <div className="flex min-w-0 items-center gap-2">
+            {viewCounterLabel ? (
+              <div
+                aria-label={tr("review.viewCounter", {
+                  index: selection.index,
+                  total: totalCount,
+                })}
+                className="text-ui-xs font-ui-760 tabular-nums"
+              >
+                {viewCounterLabel}
+              </div>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ShortcutHint label="V" placement="inline" visible={shortcutsVisible} />
+            <button
+              aria-label={tr("review.exitViewMode")}
+              className="relative grid h-7 w-7 shrink-0 place-items-center rounded-md text-on-image/62 transition-[background-color,color,transform] duration-[180ms] ease-[ease] hover:bg-[color-mix(in_oklch,currentColor_8%,transparent)] hover:text-on-image active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              onClick={() => setReviewMode("review")}
+              title={tr("review.exitViewMode")}
+              type="button"
             >
-              {viewCounterLabel}
-            </div>
-          ) : null}
-          <button
-            aria-label={tr("review.exitViewMode")}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-on-image/62 transition-[background-color,color,transform] duration-[180ms] ease-[ease] hover:bg-[color-mix(in_oklch,currentColor_8%,transparent)] hover:text-on-image active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            onClick={() => setReviewMode("review")}
-            title={tr("review.exitViewMode")}
-            type="button"
-          >
-            <Minimize2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+              <Minimize2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              <ShortcutHint label="Esc" visible={shortcutsVisible} />
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -473,7 +520,7 @@ export function WorkspacePanel({
         </aside>
       ) : null}
 
-      {inspectorOpen && !reviewPhoto ? (
+      {inspectorOpen && !isViewMode ? (
         <aside className={`absolute bottom-0 right-0 ${drawerTopClass} z-30 w-[292px] max-w-[calc(100vw-28px)] overflow-y-auto border-l border-line bg-panel p-4 shadow-[-18px_0_50px_color-mix(in_oklch,var(--app-ink)_24%,transparent)]`}>
           <div className="mb-5 flex items-center justify-between gap-3">
             <h3 className="section-label">{tr("app.details")}</h3>
@@ -485,7 +532,16 @@ export function WorkspacePanel({
               <X aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>
-          {reviewPhoto ? <PhotoDetails locale={locale} photo={reviewPhoto} /> : <EmptyPhotoDetails locale={locale} />}
+          {reviewPhoto ? (
+            <PhotoDetails
+              disabled={isRatingDisabled}
+              locale={locale}
+              onCommentSave={(comment) => onComment(reviewPhoto, comment)}
+              photo={reviewPhoto}
+            />
+          ) : (
+            <EmptyPhotoDetails locale={locale} />
+          )}
         </aside>
       ) : null}
     </section>
@@ -494,3 +550,28 @@ export function WorkspacePanel({
 
 const toolbarIconButtonClass =
   "grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-[color-mix(in_oklch,var(--app-surface)_84%,var(--app-panel))] text-[color-mix(in_oklch,var(--app-ink)_78%,transparent)] transition-[background-color,border-color,color,transform] duration-[180ms] ease-[ease] hover:bg-hover hover:text-ink active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+function ShortcutHint({
+  label,
+  placement = "corner",
+  visible,
+}: {
+  label: string;
+  placement?: "corner" | "inline";
+  visible: boolean;
+}) {
+  if (!visible) {
+    return null;
+  }
+
+  const className =
+    placement === "inline"
+      ? "inline-grid min-w-6 place-items-center rounded-[4px] border border-stage-line bg-stage-toolbar px-1.5 py-0.5 text-[10px] font-ui-760 leading-none text-on-image/72"
+      : "pointer-events-none absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-[4px] border border-stage-line bg-stage-toolbar px-1 py-0.5 text-[10px] font-ui-760 leading-none text-on-image/78 shadow-[0_6px_18px_color-mix(in_oklch,var(--app-ink)_18%,transparent)]";
+
+  return (
+    <kbd className={className} data-shortcut-hint="true">
+      {label}
+    </kbd>
+  );
+}

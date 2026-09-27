@@ -1,4 +1,4 @@
-use super::types::{CameraDevice, CameraPhoto};
+use super::types::{CameraDevice, CameraPhoto, FocusOverlay, PhotoShootingMetadata};
 
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn list_cameras() -> Vec<CameraDevice> {
@@ -20,6 +20,28 @@ pub fn list_photos(camera_id: &str) -> Vec<CameraPhoto> {
     mock_photos()
         .into_iter()
         .filter(|photo| photo.camera_id == camera_id)
+        .collect()
+}
+
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn load_photo_shooting_metadata(
+    camera_id: &str,
+    photo_ids: &[String],
+) -> Vec<PhotoShootingMetadata> {
+    let requested: std::collections::HashSet<_> = photo_ids.iter().collect();
+    list_photos(camera_id)
+        .into_iter()
+        .filter(|photo| requested.contains(&photo.id))
+        .map(|photo| PhotoShootingMetadata {
+            photo_id: photo.id,
+            aperture: photo.aperture,
+            comment: photo.comment,
+            exposure_compensation: photo.exposure_compensation,
+            focal_length: photo.focal_length,
+            focus_overlay: photo.focus_overlay,
+            iso: photo.iso,
+            shutter_speed: photo.shutter_speed,
+        })
         .collect()
 }
 
@@ -62,8 +84,10 @@ fn synthetic_photos(camera_id: &str, count: usize) -> Vec<CameraPhoto> {
                 aperture: template.aperture.clone(),
                 exposure_compensation: template.exposure_compensation.clone(),
                 focal_length: template.focal_length.clone(),
+                focus_overlay: template.focus_overlay.clone(),
                 iso: template.iso,
                 shutter_speed: template.shutter_speed.clone(),
+                comment: template.comment.clone(),
             }
         })
         .collect()
@@ -114,8 +138,16 @@ pub fn mock_photos() -> Vec<CameraPhoto> {
             aperture: Some("f/5.6".into()),
             exposure_compensation: Some("0 EV".into()),
             focal_length: Some("35 mm".into()),
+            focus_overlay: Some(FocusOverlay {
+                x: 0.46,
+                y: 0.41,
+                width: 0.1,
+                height: 0.12,
+                source: "nikon-maker-notes".into(),
+            }),
             iso: Some(200),
             shutter_speed: Some("1/320".into()),
+            comment: Some("Golden hour ridge".into()),
         },
         CameraPhoto {
             id: "dsc-6328".into(),
@@ -136,8 +168,10 @@ pub fn mock_photos() -> Vec<CameraPhoto> {
             aperture: Some("f/2.8".into()),
             exposure_compensation: Some("-0.3 EV".into()),
             focal_length: Some("70 mm".into()),
+            focus_overlay: None,
             iso: Some(400),
             shutter_speed: Some("1/500".into()),
+            comment: None,
         },
         CameraPhoto {
             id: "dsc-6341".into(),
@@ -158,8 +192,10 @@ pub fn mock_photos() -> Vec<CameraPhoto> {
             aperture: Some("f/8".into()),
             exposure_compensation: Some("+0.7 EV".into()),
             focal_length: Some("24 mm".into()),
+            focus_overlay: None,
             iso: Some(100),
             shutter_speed: Some("1/125".into()),
+            comment: None,
         },
     ]
 }

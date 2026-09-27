@@ -7,6 +7,8 @@ import {
   selectPhotoByOffset,
   selectPhotoEdge,
   updatePhotoPreview,
+  updatePhotoShootingMetadata,
+  updatePhotoComment,
   updatePhotoPickStatus,
   updatePhotoRating,
 } from "./catalog";
@@ -100,6 +102,19 @@ describe("photo catalog", () => {
     expect(catalog.selectedPhotoId).toBe("dsc-1001");
   });
 
+  it("updates one photo comment without changing selection", () => {
+    const catalog = updatePhotoComment(
+      createPhotoCatalog(photos),
+      "dsc-1002",
+      "第一轮精选",
+    );
+
+    expect(catalog.photos.find((photo) => photo.id === "dsc-1002")?.comment).toBe(
+      "第一轮精选",
+    );
+    expect(catalog.selectedPhotoId).toBe("dsc-1001");
+  });
+
   it("updates one photo pick status without changing selection", () => {
     const catalog = updatePhotoPickStatus(createPhotoCatalog(photos), "dsc-1002", "picked");
 
@@ -120,6 +135,32 @@ describe("photo catalog", () => {
       .toBe("/tmp/dsc-1002-preview.jpg");
     expect(catalog.photos.find((photo) => photo.id === "dsc-1002")?.thumbnailUrl)
       .toBe("/tmp/dsc-1002-thumb.jpg");
+  });
+
+  it("fills late shooting metadata without replacing existing photo state", () => {
+    const catalog = updatePhotoShootingMetadata(
+      updatePhotoComment(
+        updatePhotoRating(createPhotoCatalog(photos), "dsc-1002", 5),
+        "dsc-1002",
+        "keeper frame",
+      ),
+      {
+        aperture: "f/2.8",
+        exposureCompensation: "-0.3 EV",
+        focalLength: "70 mm",
+        iso: 400,
+        photoId: "dsc-1002",
+        shutterSpeed: "1/500",
+      },
+    );
+
+    const photo = catalog.photos.find((item) => item.id === "dsc-1002");
+    expect(catalog.selectedPhotoId).toBe("dsc-1001");
+    expect(photo?.rating).toBe(5);
+    expect(photo?.previewUrl).toBe("mock://preview/dsc-1002");
+    expect(photo?.aperture).toBe("f/2.8");
+    expect(photo?.comment).toBe("keeper frame");
+    expect(photo?.iso).toBe(400);
   });
 
   it("selects photos by offset and clamps at catalog edges", () => {

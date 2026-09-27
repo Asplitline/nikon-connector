@@ -1,4 +1,10 @@
-import type { Photo, PhotoCatalogState, PickStatus, Rating } from "./types";
+import type {
+  Photo,
+  PhotoCatalogState,
+  PhotoShootingMetadata,
+  PickStatus,
+  Rating,
+} from "./types";
 
 export type PhotoCatalogFilter =
   | "all"
@@ -103,6 +109,19 @@ export function updatePhotoRating(
   };
 }
 
+export function updatePhotoComment(
+  state: PhotoCatalogState,
+  photoId: string,
+  comment: string,
+): PhotoCatalogState {
+  return {
+    ...state,
+    photos: state.photos.map((photo) =>
+      photo.id === photoId ? { ...photo, comment } : photo,
+    ),
+  };
+}
+
 export function updatePhotoPickStatus(
   state: PhotoCatalogState,
   photoId: string,
@@ -128,6 +147,30 @@ export function updatePhotoPreview(
             ...photo,
             previewUrl: preview.previewUrl || photo.previewUrl,
             thumbnailUrl: preview.thumbnailUrl || photo.thumbnailUrl,
+          }
+        : photo,
+    ),
+  };
+}
+
+export function updatePhotoShootingMetadata(
+  state: PhotoCatalogState,
+  metadata: PhotoShootingMetadata,
+): PhotoCatalogState {
+  return {
+    ...state,
+    photos: state.photos.map((photo) =>
+      photo.id === metadata.photoId
+        ? {
+            ...photo,
+            aperture: metadata.aperture ?? photo.aperture,
+            comment: metadata.comment ?? photo.comment,
+            exposureCompensation:
+              metadata.exposureCompensation ?? photo.exposureCompensation,
+            focalLength: metadata.focalLength ?? photo.focalLength,
+            focusOverlay: metadata.focusOverlay ?? photo.focusOverlay,
+            iso: metadata.iso ?? photo.iso,
+            shutterSpeed: metadata.shutterSpeed ?? photo.shutterSpeed,
           }
         : photo,
     ),

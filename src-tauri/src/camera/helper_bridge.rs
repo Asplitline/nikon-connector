@@ -6,7 +6,9 @@ use std::{
 };
 
 use super::helper_daemon::{HelperDaemon, HelperRequest};
-use super::types::{CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary};
+use super::types::{
+    CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary, PhotoShootingMetadata,
+};
 
 // 全进程一个常驻 helper：固定开销（设备扫描 + 打开会话 + 等目录，实测 3~8s）
 // 只在首次请求时付一次，之后每条请求只付真实数据传输的时间。
@@ -74,6 +76,23 @@ pub fn cache_photo_previews(
     )
 }
 
+pub fn load_photo_shooting_metadata(
+    camera_id: &str,
+    photo_ids: &[String],
+) -> Result<Vec<PhotoShootingMetadata>, String> {
+    // 扫描 + 开会话 + 读取拍摄元数据
+    send(
+        "load-photo-shooting-metadata",
+        budget(HELPER_STAGE_SECS, 3),
+        |id| {
+        let mut request = HelperRequest::new(id, "load-photo-shooting-metadata");
+        request.camera_id = Some(camera_id);
+        request.photo_ids = Some(photo_ids);
+        serialize(request)
+        },
+    )
+}
+
 pub fn export_photos(
     camera_id: &str,
     photo_ids: &[String],
@@ -125,6 +144,21 @@ fn set_rating_request(
     request.rating = Some(rating);
     request.cache_dir = Some(cache_dir);
     serialize(request)
+}
+
+pub fn set_photo_comment(
+    camera_id: &str,
+    photo_id: &str,
+    comment: &str,
+) -> Result<CameraPhoto, String> {
+    // 扫描 + 开会话 + PTP 写评论
+    send("set-comment", budget(HELPER_STAGE_SECS, 3), |id| {
+        let mut request = HelperRequest::new(id, "set-comment");
+        request.camera_id = Some(camera_id);
+        request.photo_id = Some(photo_id);
+        request.comment = Some(comment);
+        serialize(request)
+    })
 }
 
 fn cache_dir_str(cache_dir: &Path) -> Result<&str, String> {

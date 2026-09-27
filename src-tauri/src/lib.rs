@@ -1,7 +1,9 @@
 mod camera;
 pub mod logging;
 
-use camera::{CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary};
+use camera::{
+    CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary, PhotoShootingMetadata,
+};
 use logging::{LogInfo, LogLevel};
 use serde::Serialize;
 use std::{path::PathBuf, process::Command};
@@ -203,6 +205,27 @@ fn cache_photo_previews_blocking(
 }
 
 #[tauri::command]
+async fn load_photo_shooting_metadata(
+    app: tauri::AppHandle,
+    camera_id: String,
+    photo_ids: Vec<String>,
+) -> Result<Vec<PhotoShootingMetadata>, String> {
+    run_blocking(move || {
+        let _ = logging::write_client_log(
+            &app,
+            LogLevel::Info,
+            "backend.photo_metadata",
+            &format!(
+                "loading shooting metadata for {} photo(s) from camera {camera_id}",
+                photo_ids.len()
+            ),
+        );
+        camera::load_photo_shooting_metadata(&camera_id, &photo_ids)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn set_photo_rating(
     app: tauri::AppHandle,
     camera_id: String,
@@ -234,6 +257,46 @@ fn set_photo_rating_blocking(
                 LogLevel::Warn,
                 "backend.set_photo_rating",
                 &format!("failed setting rating for photo {photo_id}: {error}"),
+            );
+            Err(error)
+        }
+    }
+}
+
+#[tauri::command]
+async fn set_photo_comment(
+    app: tauri::AppHandle,
+    camera_id: String,
+    photo_id: String,
+    comment: String,
+) -> Result<CameraPhoto, String> {
+    run_blocking(move || set_photo_comment_blocking(&app, &camera_id, &photo_id, &comment)).await
+}
+
+fn set_photo_comment_blocking(
+    app: &tauri::AppHandle,
+    camera_id: &str,
+    photo_id: &str,
+    comment: &str,
+) -> Result<CameraPhoto, String> {
+    let _ = logging::write_client_log(
+        app,
+        LogLevel::Info,
+        "backend.set_photo_comment",
+        &format!(
+            "setting comment length {} for photo {photo_id} on camera {camera_id}",
+            comment.chars().count()
+        ),
+    );
+
+    match camera::set_photo_comment(camera_id, photo_id, comment) {
+        Ok(photo) => Ok(photo),
+        Err(error) => {
+            let _ = logging::write_client_log(
+                app,
+                LogLevel::Warn,
+                "backend.set_photo_comment",
+                &format!("failed setting comment for photo {photo_id}: {error}"),
             );
             Err(error)
         }
@@ -417,10 +480,12 @@ pub fn run() {
             get_app_info,
             get_log_info,
             export_photos,
+            load_photo_shooting_metadata,
             list_cameras,
             list_photos,
             open_image_capture,
             reveal_path,
+            set_photo_comment,
             set_photo_rating,
             write_client_log
         ])

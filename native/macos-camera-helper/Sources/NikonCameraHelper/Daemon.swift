@@ -120,6 +120,14 @@ final class Daemon {
                 )
                 writeResponse(HelperResponse(id: request.id, type: .result, payload: previews))
 
+            case let .loadPhotoShootingMetadata(cameraId, photoIds):
+                let metadata = store.loadPhotoShootingMetadata(
+                    cameraId: cameraId,
+                    photoIds: photoIds,
+                    timeout: timeout
+                )
+                writeResponse(HelperResponse(id: request.id, type: .result, payload: metadata))
+
             case let .exportPhotos(cameraId, destinationDir, photoIds):
                 let summary = store.exportPhotos(
                     cameraId: cameraId,
@@ -135,6 +143,15 @@ final class Daemon {
                     photoId: photoId,
                     rating: rating,
                     cacheDir: cacheDir,
+                    timeout: timeout
+                )
+                writeResponse(HelperResponse(id: request.id, type: .result, payload: photo))
+
+            case let .setComment(cameraId, photoId, comment):
+                let photo = try store.setComment(
+                    cameraId: cameraId,
+                    photoId: photoId,
+                    comment: comment,
                     timeout: timeout
                 )
                 writeResponse(HelperResponse(id: request.id, type: .result, payload: photo))

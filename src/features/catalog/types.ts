@@ -24,6 +24,27 @@ export interface Photo {
   aperture?: string;
   exposureCompensation?: string;
   focalLength?: string;
+  focusOverlay?: FocusOverlay;
+  iso?: number;
+  shutterSpeed?: string;
+  comment?: string;
+}
+
+export interface FocusOverlay {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  source: "nikon-maker-notes";
+}
+
+export interface PhotoShootingMetadata {
+  photoId: string;
+  aperture?: string;
+  comment?: string;
+  exposureCompensation?: string;
+  focusOverlay?: FocusOverlay;
+  focalLength?: string;
   iso?: number;
   shutterSpeed?: string;
 }

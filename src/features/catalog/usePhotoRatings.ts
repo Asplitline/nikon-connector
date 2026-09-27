@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { type Locale, t } from "@/i18n";
 import { writeAppLog } from "@/lib/appApi";
-import { updatePhotoPickStatus, updatePhotoRating } from "./catalog";
+import { updatePhotoComment, updatePhotoPickStatus, updatePhotoRating } from "./catalog";
 import { pickStatusMessageKey } from "./labels";
 import { writeLocalPickStatus, writeLocalRating } from "./localRatings";
 import type { Photo, PickStatus, Rating, SetPhotoCatalog } from "./types";
@@ -13,8 +13,15 @@ export type WritePhotoRating = (
   rating: Rating,
 ) => Promise<unknown>;
 
+export type WritePhotoComment = (
+  sourceId: string,
+  photoId: string,
+  comment: string,
+) => Promise<unknown>;
+
 export interface PhotoRatings {
   ratingError: string | null;
+  updateComment: (photo: Photo, comment: string) => Promise<void>;
   updatePickStatus: (photo: Photo, status: PickStatus) => void;
   updateRating: (photo: Photo, rating: Rating) => Promise<void>;
 }
@@ -24,11 +31,13 @@ export function usePhotoRatings({
   locale,
   onStatusMessage,
   setCatalog,
+  writeComment,
   writeRating,
 }: {
   locale: Locale;
   onStatusMessage: (message: string) => void;
   setCatalog: SetPhotoCatalog;
+  writeComment: WritePhotoComment;
   writeRating: WritePhotoRating;
 }): PhotoRatings {
   const [ratingError, setRatingError] = useState<string | null>(null);
@@ -70,5 +79,26 @@ export function usePhotoRatings({
     [onStatusMessage, setCatalog, tr],
   );
 
-  return { ratingError, updatePickStatus, updateRating };
+  const updateComment = useCallback(
+    async (photo: Photo, comment: string) => {
+      setRatingError(null);
+      setCatalog((current) => updatePhotoComment(current, photo.id, comment));
+
+      try {
+        await writeComment(photo.cameraId, photo.id, comment);
+        onStatusMessage(tr("status.commentSaved", { fileName: photo.fileName }));
+      } catch (error) {
+        setCatalog((current) =>
+          updatePhotoComment(current, photo.id, photo.comment ?? ""),
+        );
+        const message =
+          error instanceof Error ? error.message : tr("status.commentWriteFailed");
+        setRatingError(message);
+        writeAppLog("error", "frontend.comment", message);
+      }
+    },
+    [onStatusMessage, setCatalog, tr, writeComment],
+  );
+
+  return { ratingError, updateComment, updatePickStatus, updateRating };
 }

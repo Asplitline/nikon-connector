@@ -12,7 +12,9 @@ pub fn shutdown_helper() {
     helper_bridge::shutdown();
 }
 
-pub use types::{CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary};
+pub use types::{
+    CachedPhotoPreview, CameraDevice, CameraPhoto, ExportPhotosSummary, PhotoShootingMetadata,
+};
 
 pub fn list_cameras() -> Vec<CameraDevice> {
     #[cfg(target_os = "macos")]
@@ -85,6 +87,25 @@ pub fn cache_photo_previews(
     }
 }
 
+pub fn load_photo_shooting_metadata(
+    camera_id: &str,
+    photo_ids: &[String],
+) -> Result<Vec<PhotoShootingMetadata>, String> {
+    if photo_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        return helper_bridge::load_photo_shooting_metadata(camera_id, photo_ids);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(mock_provider::load_photo_shooting_metadata(camera_id, photo_ids))
+    }
+}
+
 pub fn export_photos(
     camera_id: &str,
     photo_ids: Vec<String>,
@@ -135,6 +156,26 @@ pub fn set_photo_rating(
         return Err("Photo not found.".into());
     }
     photo.rating = rating;
+    Ok(photo)
+}
+
+pub fn set_photo_comment(
+    camera_id: &str,
+    photo_id: &str,
+    comment: &str,
+) -> Result<CameraPhoto, String> {
+    #[cfg(target_os = "macos")]
+    {
+        if camera_id != "z6iii" {
+            return helper_bridge::set_photo_comment(camera_id, photo_id, comment);
+        }
+    }
+
+    let mut photo = find_photo(photo_id).ok_or_else(|| "Photo not found.".to_string())?;
+    if photo.camera_id != camera_id {
+        return Err("Photo not found.".into());
+    }
+    photo.comment = Some(comment.to_string());
     Ok(photo)
 }
 

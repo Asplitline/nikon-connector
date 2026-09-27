@@ -23,10 +23,26 @@ describe("WorkspacePanel", () => {
   function renderReviewWorkspace({
     initialReviewMode,
     initialShortcutsVisible = false,
+    inspectorOpen = false,
+    library = {
+      isLoadingPhotos: false,
+      loadedPhotoCount: 5,
+      photoCount: 5,
+      ratedCount: 3,
+      visibleCount: 2,
+    },
     ratingError = null,
   }: {
     initialReviewMode?: "review" | "view";
     initialShortcutsVisible?: boolean;
+    inspectorOpen?: boolean;
+    library?: {
+      isLoadingPhotos: boolean;
+      loadedPhotoCount: number;
+      photoCount: number;
+      ratedCount: number;
+      visibleCount: number;
+    };
     ratingError?: string | null;
   } = {}) {
     return renderToStaticMarkup(
@@ -64,12 +80,12 @@ describe("WorkspacePanel", () => {
           selection: { count: 1, photoIds: [photo.id], sizeMb: photo.sizeMb },
           status: "idle",
         }}
-        inspectorOpen={false}
+        inspectorOpen={inspectorOpen}
         initialReviewMode={initialReviewMode}
         initialShortcutsVisible={initialShortcutsVisible}
         isRatingDisabled={false}
         isReviewReady
-        library={{ photoCount: 5, ratedCount: 3, visibleCount: 2 }}
+        library={library}
         locale="zh-CN"
         onNavigatePhoto={() => undefined}
         onMark={() => undefined}
@@ -78,6 +94,7 @@ describe("WorkspacePanel", () => {
         onOpenSettings={() => undefined}
         onPreviewWindowChange={() => undefined}
         onPrimaryDiagnosticAction={() => undefined}
+        onComment={() => undefined}
         onRate={() => undefined}
         onSelectPhoto={() => undefined}
         onToggleInspector={() => undefined}
@@ -132,6 +149,23 @@ describe("WorkspacePanel", () => {
     expect(markup).not.toContain('data-shortcut-hint="true"');
   });
 
+  it("shows when the camera is still loading more photos silently", () => {
+    const markup = renderReviewWorkspace({
+      library: {
+        isLoadingPhotos: true,
+        loadedPhotoCount: 311,
+        photoCount: 780,
+        ratedCount: 3,
+        visibleCount: 311,
+      },
+    });
+
+    expect(markup).toContain("1 / 780");
+    expect(markup).toContain("已加载 311 / 780");
+    expect(markup).toContain("正在加载");
+    expect(markup).not.toContain("1 / 311");
+  });
+
   it("floats rating feedback over the workspace without adding a layout row", () => {
     const markup = renderReviewWorkspace({
       ratingError: "评级写回失败。相机可能不支持此操作。",
@@ -143,6 +177,15 @@ describe("WorkspacePanel", () => {
     expect(markup).toContain("bottom-4");
     expect(markup).toContain("grid-rows-[64px_minmax(0,1fr)]");
     expect(markup).not.toContain("grid-rows-[64px_minmax(0,1fr)_34px]");
+  });
+
+  it("shows the comment editor in the floating details panel for the selected photo", () => {
+    const markup = renderReviewWorkspace({ inspectorOpen: true });
+
+    expect(markup).toContain("保存评论");
+    expect(markup).toContain("<textarea");
+    expect(markup).toContain("添加评论");
+    expect(markup).toContain("absolute bottom-0 right-0");
   });
 
   it("can start in immersive view mode with review chrome hidden", () => {

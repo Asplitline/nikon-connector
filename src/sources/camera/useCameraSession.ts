@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Locale, t } from "@/i18n";
 import { writeAppLog } from "@/lib/appApi";
-import { listCameras, type PhotoStreamHandle, streamPhotos } from "./cameraApi";
+import {
+  listCameras,
+  loadPhotoShootingMetadata,
+  type PhotoStreamHandle,
+  streamPhotos,
+} from "./cameraApi";
 import { createSingleFlight } from "@/lib/singleFlight";
-import { createPhotoCatalog, replacePhotos } from "@/features/catalog/catalog";
+import {
+  createPhotoCatalog,
+  replacePhotos,
+  updatePhotoShootingMetadata,
+} from "@/features/catalog/catalog";
 import { createPhotoStream, mergePhotoBatch } from "./photoStream";
 import {
   applyLocalPickStatuses,
@@ -12,12 +21,16 @@ import {
   readLocalRatings,
 } from "@/features/catalog/localRatings";
 import type { CameraConnectionState, CameraDevice } from "./types";
-import type { SetPhotoCatalog } from "@/features/catalog/types";
+import type { PhotoCatalogState, SetPhotoCatalog } from "@/features/catalog/types";
 
 export interface CameraSession {
   activeCamera: CameraDevice | null;
   connectionState: CameraConnectionState;
   loadCamera: () => Promise<void>;
+  photoLoad: {
+    done: boolean;
+    total: number | null;
+  };
   scanError: string | null;
   setStatus: (status: string) => void;
   status: string;
@@ -26,9 +39,11 @@ export interface CameraSession {
 // 相机会话：扫描连接、订阅照片流写入目录、维护连接态与状态栏文案。
 // 目录本身由 app 层持有，这里只通过 setCatalog 写入。
 export function useCameraSession({
+  catalog,
   locale,
   setCatalog,
 }: {
+  catalog: PhotoCatalogState;
   locale: Locale;
   setCatalog: SetPhotoCatalog;
 }): CameraSession {
@@ -37,7 +52,13 @@ export function useCameraSession({
   const [activeCamera, setActiveCamera] = useState<CameraDevice | null>(null);
   const [status, setStatus] = useState(t("status.scanning"));
   const [scanError, setScanError] = useState<string | null>(null);
+  const [photoLoad, setPhotoLoad] = useState<{ done: boolean; total: number | null }>({
+    done: true,
+    total: 0,
+  });
   const photoStreamRef = useRef<PhotoStreamHandle | null>(null);
+  const metadataAttemptedIdsRef = useRef(new Set<string>());
+  const inFlightMetadataIdsRef = useRef(new Set<string>());
 
   const tr = useCallback(
     (key: Parameters<typeof t>[0], values?: Parameters<typeof t>[1]) =>
@@ -55,6 +76,7 @@ export function useCameraSession({
         writeAppLog("warn", "frontend.camera", "no cameras found during scan");
         setActiveCamera(null);
         setCatalog(createPhotoCatalog([]));
+        setPhotoLoad({ done: true, total: 0 });
         setConnectionState("not_connected");
         setStatus(tr("status.connectUsb"));
         return;
@@ -69,9 +91,11 @@ export function useCameraSession({
       photoStreamRef.current = null;
       setActiveCamera(nextCamera);
       setCatalog(createPhotoCatalog([]));
+      setPhotoLoad({ done: false, total: null });
 
       // 渐进式接收：每批到达即合并渲染，不等整卡枚举完成
       let stream = createPhotoStream();
+      let expectedTotal: number | null = null;
       const handle = await streamPhotos(nextCamera.id, (batch) => {
         stream = mergePhotoBatch(stream, {
           done: batch.done,
@@ -81,6 +105,10 @@ export function useCameraSession({
           ),
         });
         setCatalog((current) => replacePhotos(current, stream.photos));
+        setPhotoLoad((current) => ({
+          done: stream.done,
+          total: expectedTotal ?? current.total,
+        }));
 
         if (batch.done) {
           setStatus(
@@ -91,7 +119,9 @@ export function useCameraSession({
           );
         }
       });
+      expectedTotal = handle.total;
       photoStreamRef.current = handle;
+      setPhotoLoad((current) => ({ done: current.done, total: handle.total }));
 
       if (nextCamera.connection === "mock") {
         setConnectionState("not_connected");
@@ -110,6 +140,7 @@ export function useCameraSession({
         error instanceof Error ? error.message : tr("status.cameraScanFailed");
       setActiveCamera(null);
       setCatalog(createPhotoCatalog([]));
+      setPhotoLoad({ done: true, total: 0 });
       setScanError(message);
       setConnectionState("error");
       setStatus(message);
@@ -143,12 +174,74 @@ export function useCameraSession({
     [],
   );
 
+  // 切换相机时允许新目录重新请求元数据，旧请求的结果因照片 id 不存在而不会写入。
+  useEffect(() => {
+    metadataAttemptedIdsRef.current.clear();
+    inFlightMetadataIdsRef.current.clear();
+  }, [activeCamera?.id]);
+
+  // 列表初次枚举只拿轻量字段；用户选中照片后再按需读取完整拍摄元数据。
+  useEffect(() => {
+    if (!activeCamera || activeCamera.connection === "mock" || !catalog.selectedPhotoId) {
+      return;
+    }
+
+    const selectedPhoto = catalog.photos.find(
+      (photo) => photo.id === catalog.selectedPhotoId,
+    );
+    if (!selectedPhoto || hasCompleteShootingMetadata(selectedPhoto)) {
+      return;
+    }
+
+    const photoId = selectedPhoto.id;
+    if (
+      metadataAttemptedIdsRef.current.has(photoId) ||
+      inFlightMetadataIdsRef.current.has(photoId)
+    ) {
+      return;
+    }
+
+    metadataAttemptedIdsRef.current.add(photoId);
+    inFlightMetadataIdsRef.current.add(photoId);
+
+    void loadPhotoShootingMetadata(activeCamera.id, [photoId])
+      .then((metadataItems) => {
+        for (const metadata of metadataItems) {
+          setCatalog((current) => updatePhotoShootingMetadata(current, metadata));
+        }
+      })
+      .catch((error) => {
+        metadataAttemptedIdsRef.current.delete(photoId);
+        const message = error instanceof Error ? error.message : String(error);
+        writeAppLog(
+          "warn",
+          "frontend.photo_metadata",
+          `metadata load failed photo=${photoId}: ${message}`,
+        );
+      })
+      .finally(() => {
+        inFlightMetadataIdsRef.current.delete(photoId);
+      });
+  }, [activeCamera, catalog.photos, catalog.selectedPhotoId, setCatalog]);
+
   return {
     activeCamera,
     connectionState,
     loadCamera,
+    photoLoad,
     scanError,
     setStatus,
     status,
   };
+}
+
+function hasCompleteShootingMetadata(photo: PhotoCatalogState["photos"][number]) {
+  return Boolean(
+    photo.aperture &&
+      photo.comment !== undefined &&
+      photo.focalLength &&
+      photo.iso !== undefined &&
+      photo.shutterSpeed &&
+      photo.exposureCompensation,
+  );
 }

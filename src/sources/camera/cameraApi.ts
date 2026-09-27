@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { CameraDevice } from "./types";
-import type { Photo, Rating } from "@/features/catalog/types";
+import type {
+  Photo,
+  PhotoShootingMetadata,
+  Rating,
+} from "@/features/catalog/types";
 
 const canUseTauri = () => "__TAURI_INTERNALS__" in window;
 
@@ -138,6 +142,35 @@ export async function cachePhotoPreviews(
   });
 }
 
+export async function loadPhotoShootingMetadata(
+  cameraId: string,
+  photoIds: string[],
+): Promise<PhotoShootingMetadata[]> {
+  if (photoIds.length === 0) {
+    return [];
+  }
+
+  if (!canUseTauri()) {
+    return mockPhotos
+      .filter((photo) => photo.cameraId === cameraId && photoIds.includes(photo.id))
+      .map((photo) => ({
+        aperture: photo.aperture,
+        comment: photo.comment,
+        exposureCompensation: photo.exposureCompensation,
+        focusOverlay: photo.focusOverlay,
+        focalLength: photo.focalLength,
+        iso: photo.iso,
+        photoId: photo.id,
+        shutterSpeed: photo.shutterSpeed,
+      }));
+  }
+
+  return invoke<PhotoShootingMetadata[]>("load_photo_shooting_metadata", {
+    cameraId,
+    photoIds,
+  });
+}
+
 export async function setPhotoRating(
   cameraId: string,
   photoId: string,
@@ -155,6 +188,25 @@ export async function setPhotoRating(
   }
 
   return invoke<Photo>("set_photo_rating", { cameraId, photoId, rating });
+}
+
+export async function setPhotoComment(
+  cameraId: string,
+  photoId: string,
+  comment: string,
+): Promise<Photo> {
+  if (!canUseTauri()) {
+    const photo = mockPhotos.find(
+      (item) => item.cameraId === cameraId && item.id === photoId,
+    );
+    if (!photo) {
+      throw new Error("Photo not found");
+    }
+    photo.comment = comment;
+    return photo;
+  }
+
+  return invoke<Photo>("set_photo_comment", { cameraId, photoId, comment });
 }
 
 export async function exportPhotos(
@@ -205,6 +257,13 @@ const mockPhotos: Photo[] = [
     aperture: "f/5.6",
     exposureCompensation: "0 EV",
     focalLength: "35 mm",
+    focusOverlay: {
+      height: 0.12,
+      source: "nikon-maker-notes",
+      width: 0.1,
+      x: 0.46,
+      y: 0.41,
+    },
     iso: 200,
     shutterSpeed: "1/320",
     previewUrl:

@@ -62,7 +62,7 @@ function App() {
   // callback/effect 每渲染都失效;这里只取需要的稳定引用作为依赖
   const { loadCamera, setStatus } = camera;
   const { rebuildPreviewQueue } = preview;
-  const { updatePickStatus, updateRating } = ratings;
+  const { updateComment, updatePickStatus, updateRating } = ratings;
   const { runExport } = photoExport;
 
   const { openImageCaptureApp, runAction } = useDiagnosticActions({
@@ -133,6 +133,11 @@ function App() {
     [updateRating],
   );
 
+  const handleComment = useCallback(
+    (photo: Photo, comment: string) => void updateComment(photo, comment),
+    [updateComment],
+  );
+
   const handleMark = useCallback(
     (photo: Photo, pickStatus: PickStatus) => updatePickStatus(photo, pickStatus),
     [updatePickStatus],
@@ -172,11 +177,19 @@ function App() {
 
   const library = useMemo(
     () => ({
-      photoCount: catalog.photos.length,
+      isLoadingPhotos: !camera.photoLoad.done,
+      loadedPhotoCount: catalog.photos.length,
+      photoCount: Math.max(camera.photoLoad.total ?? 0, catalog.photos.length),
       ratedCount: review.ratedCount,
       visibleCount: review.visibleCount,
     }),
-    [catalog.photos.length, review.ratedCount, review.visibleCount],
+    [
+      camera.photoLoad.done,
+      camera.photoLoad.total,
+      catalog.photos.length,
+      review.ratedCount,
+      review.visibleCount,
+    ],
   );
 
   const selection = useMemo(
@@ -226,6 +239,7 @@ function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onPreviewWindowChange={handlePreviewWindowChange}
           onPrimaryDiagnosticAction={handlePrimaryDiagnosticAction}
+          onComment={handleComment}
           onRate={handleRate}
           onSelectPhoto={handleSelectPhoto}
           onToggleInspector={() => setInspectorOpen((open) => !open)}

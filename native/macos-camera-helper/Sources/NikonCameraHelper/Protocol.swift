@@ -9,6 +9,7 @@ struct HelperRequest: Decodable {
     let cameraId: String?
     let cacheDir: String?
     let destinationDir: String?
+    let comment: String?
     let photoId: String?
     let photoIds: [String]?
     let previewPhotoIds: [String]?
@@ -66,6 +67,11 @@ extension Command {
                 previewPhotoIds: request.previewPhotoIds ?? [],
                 cacheDir: try require(request.cacheDir, "cacheDir")
             )
+        case "load-photo-shooting-metadata":
+            return .loadPhotoShootingMetadata(
+                cameraId: try require(request.cameraId, "cameraId"),
+                photoIds: request.photoIds ?? []
+            )
         case "export-photos":
             return .exportPhotos(
                 cameraId: try require(request.cameraId, "cameraId"),
@@ -81,6 +87,12 @@ extension Command {
                 photoId: try require(request.photoId, "photoId"),
                 rating: rating,
                 cacheDir: request.cacheDir
+            )
+        case "set-comment":
+            return .setComment(
+                cameraId: try require(request.cameraId, "cameraId"),
+                photoId: try require(request.photoId, "photoId"),
+                comment: request.comment ?? ""
             )
         default:
             throw HelperError.message("Unknown command: \(request.cmd).")

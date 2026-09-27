@@ -8,6 +8,8 @@ export interface CatalogControls {
 }
 
 export interface LibraryStats {
+  isLoadingPhotos: boolean;
+  loadedPhotoCount: number;
   photoCount: number;
   ratedCount: number;
   visibleCount: number;

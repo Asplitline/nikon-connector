@@ -223,6 +223,44 @@ describe("photo preview image", () => {
     expect(markup).toContain("正在加载高清预览");
   });
 
+  it("renders a normalized camera focus overlay when focus metadata exists", () => {
+    const markup = renderToStaticMarkup(
+      <div className="group">
+        <PhotoStage
+          locale="zh-CN"
+          onMark={() => undefined}
+          onNext={() => undefined}
+          onPrevious={() => undefined}
+          onRate={() => undefined}
+          onZoomAction={() => undefined}
+          photo={{
+            ...photo(
+              "a",
+              "https://example.test/a-thumb.jpg",
+              "https://example.test/a-preview.jpg",
+            ),
+            focusOverlay: {
+              height: 0.12,
+              source: "nikon-maker-notes",
+              width: 0.1,
+              x: 0.45,
+              y: 0.42,
+            },
+          }}
+          zoom={{ mode: "fit", scale: 1 }}
+          zoomLabel="适应"
+        />
+      </div>,
+    );
+
+    expect(markup).toContain('aria-label="相机对焦点"');
+    expect(markup).toContain('data-focus-overlay="true"');
+    expect(markup).toContain("left:45%");
+    expect(markup).toContain("top:42%");
+    expect(markup).toContain("width:10%");
+    expect(markup).toContain("height:12%");
+  });
+
   it("keeps secondary stage controls inside the bottom action bar", () => {
     const markup = renderToStaticMarkup(
       <div className="group">

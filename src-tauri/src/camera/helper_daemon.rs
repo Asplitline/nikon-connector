@@ -56,6 +56,8 @@ pub struct HelperRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub destination_dir: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub photo_id: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo_ids: Option<&'a [String]>,
@@ -75,6 +77,7 @@ impl<'a> HelperRequest<'a> {
             camera_id: None,
             cache_dir: None,
             destination_dir: None,
+            comment: None,
             photo_id: None,
             photo_ids: None,
             preview_photo_ids: None,

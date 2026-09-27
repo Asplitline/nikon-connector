@@ -45,6 +45,7 @@ export function PhotoStage({
   onRate,
   onZoomAction,
   photo,
+  shortcutsVisible = false,
   zoom,
   zoomLabel,
 }: {
@@ -60,6 +61,7 @@ export function PhotoStage({
   onRate: (rating: Rating) => void;
   onZoomAction: (action: ZoomAction) => void;
   photo: Photo;
+  shortcutsVisible?: boolean;
   zoom: PhotoZoomState;
   zoomLabel: string;
 }) {
@@ -75,30 +77,33 @@ export function PhotoStage({
           <div className="absolute bottom-5 right-5 z-10 flex items-center gap-1 rounded-md border border-stage-line bg-stage-toolbar p-1 text-on-image opacity-0 shadow-[0_12px_32px_color-mix(in_oklch,var(--app-ink)_22%,transparent)] transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100 max-sm:right-3 max-sm:top-3 max-sm:bottom-auto max-sm:opacity-100">
             <button
               aria-label={t("zoom.out", undefined, locale)}
-              className={iconButtonClass}
+              className={`${iconButtonClass} relative`}
               onClick={() => onZoomAction("out")}
               title={t("zoom.outTitle", undefined, locale)}
               type="button"
             >
               <Minus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+              <ShortcutHint label="-" visible={shortcutsVisible} />
             </button>
             <span className="min-w-11 text-center text-ui-md font-ui-700 text-on-image">{zoomLabel}</span>
             <button
               aria-label={t("zoom.in", undefined, locale)}
-              className={iconButtonClass}
+              className={`${iconButtonClass} relative`}
               onClick={() => onZoomAction("in")}
               title={t("zoom.inTitle", undefined, locale)}
               type="button"
             >
               <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+              <ShortcutHint label="+" visible={shortcutsVisible} />
             </button>
             <button
-              className={zoomTextButtonClass}
+              className={`${zoomTextButtonClass} relative`}
               onClick={() => onZoomAction(zoom.mode === "fit" ? "actual" : "fit")}
               title={zoom.mode === "fit" ? t("zoom.actual", undefined, locale) : t("zoom.fitTitle", undefined, locale)}
               type="button"
             >
               <Maximize2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+              <ShortcutHint label="F" visible={shortcutsVisible} />
             </button>
           </div>
           <button
@@ -108,6 +113,7 @@ export function PhotoStage({
             type="button"
           >
             <ChevronLeft aria-hidden="true" className="h-8 w-8" strokeWidth={1.55} />
+            <ShortcutHint label="←" visible={shortcutsVisible} />
           </button>
           <button
             aria-label={t("photo.next", undefined, locale)}
@@ -116,6 +122,7 @@ export function PhotoStage({
             type="button"
           >
             <ChevronRight aria-hidden="true" className="h-8 w-8" strokeWidth={1.55} />
+            <ShortcutHint label="→" visible={shortcutsVisible} />
           </button>
         </>
       ) : null}
@@ -134,6 +141,7 @@ export function PhotoStage({
       )}
       {chromeVisible ? (
         <div className="absolute bottom-5 left-1/2 z-10 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-md border border-stage-line bg-stage-toolbar px-2.5 py-1.5 text-on-image opacity-0 shadow-[0_14px_36px_color-mix(in_oklch,var(--app-ink)_22%,transparent)] transition-opacity duration-300 group-hover:opacity-100 focus-within:opacity-100 max-sm:bottom-3 max-sm:opacity-100">
+          <ShortcutHint label="1-5" placement="inline" visible={shortcutsVisible} />
           <StarRating
             disabled={disabled}
             labels={{
@@ -148,7 +156,7 @@ export function PhotoStage({
           <span className="h-5 w-px bg-stage-line" aria-hidden="true" />
           <button
             className={[
-              "flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-ui-sm font-ui-760 transition hover:bg-[color-mix(in_oklch,currentColor_12%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "relative flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-ui-sm font-ui-760 transition hover:bg-[color-mix(in_oklch,currentColor_12%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               photo.pickStatus === "picked" ? "text-star" : "text-on-image/78",
             ].join(" ")}
             disabled={disabled}
@@ -158,11 +166,12 @@ export function PhotoStage({
           >
             <Check aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
             {t("pick.picked", undefined, locale)}
+            <ShortcutHint label="P" visible={shortcutsVisible} />
           </button>
           <button
             aria-label={t("pick.reject", undefined, locale)}
             className={[
-              "grid h-8 w-8 place-items-center rounded-md text-base font-ui-760 transition hover:bg-[color-mix(in_oklch,currentColor_12%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "relative grid h-8 w-8 place-items-center rounded-md text-base font-ui-760 transition hover:bg-[color-mix(in_oklch,currentColor_12%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus",
               photo.pickStatus === "rejected" ? "text-danger" : "text-on-image/68",
             ].join(" ")}
             disabled={disabled}
@@ -171,6 +180,7 @@ export function PhotoStage({
             type="button"
           >
             <X aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
+            <ShortcutHint label="X" visible={shortcutsVisible} />
           </button>
           {bottomAccessory ? (
             <>
@@ -373,37 +383,42 @@ function PhotoPreviewImage({
           src={imageSource(swapState.preloadUrl)}
         />
       ) : null}
-      <img
-        alt={photo.fileName}
-        className={reviewImageClass(zoom.mode === "fit")}
-        draggable={false}
-        onError={(event) => {
-          void writeAppLog(
-            "warn",
-            "frontend.photo_preview",
-            `main image failed photo=${photo.id} source=${sourceUrl} rendered=${event.currentTarget.currentSrc}`,
-          );
-        }}
-        onLoad={(event) => {
-          void writeAppLog(
-            "info",
-            "frontend.photo_preview",
-            `main image loaded photo=${photo.id} source=${sourceUrl} rendered=${event.currentTarget.currentSrc} natural=${event.currentTarget.naturalWidth}x${event.currentTarget.naturalHeight}`,
-          );
-        }}
-        onDoubleClick={() => onZoomAction(zoom.mode === "fit" ? "actual" : "fit")}
-        onLostPointerCapture={handlePointerUp}
-        onPointerCancel={resetPinch}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onWheel={handleWheel}
-        src={imageSource(sourceUrl)}
+      <div
+        className="relative max-h-full max-w-full"
         style={{
           cursor: canDragPhoto ? (isPanDragging ? "grabbing" : "grab") : undefined,
           transform: formatPhotoTransform(zoom, pan),
         }}
-      />
+      >
+        <img
+          alt={photo.fileName}
+          className={reviewImageClass(zoom.mode === "fit")}
+          draggable={false}
+          onError={(event) => {
+            void writeAppLog(
+              "warn",
+              "frontend.photo_preview",
+              `main image failed photo=${photo.id} source=${sourceUrl} rendered=${event.currentTarget.currentSrc}`,
+            );
+          }}
+          onLoad={(event) => {
+            void writeAppLog(
+              "info",
+              "frontend.photo_preview",
+              `main image loaded photo=${photo.id} source=${sourceUrl} rendered=${event.currentTarget.currentSrc} natural=${event.currentTarget.naturalWidth}x${event.currentTarget.naturalHeight}`,
+            );
+          }}
+          onDoubleClick={() => onZoomAction(zoom.mode === "fit" ? "actual" : "fit")}
+          onLostPointerCapture={handlePointerUp}
+          onPointerCancel={resetPinch}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onWheel={handleWheel}
+          src={imageSource(sourceUrl)}
+        />
+        {photo.focusOverlay ? <FocusOverlayBox focusOverlay={photo.focusOverlay} locale={locale} /> : null}
+      </div>
       {isPhotoMoved ? (
         <button
           aria-label={t("photo.resetPan", undefined, locale)}
@@ -416,6 +431,33 @@ function PhotoPreviewImage({
         </button>
       ) : null}
     </>
+  );
+}
+
+function FocusOverlayBox({
+  focusOverlay,
+  locale,
+}: {
+  focusOverlay: Photo["focusOverlay"];
+  locale: Locale;
+}) {
+  if (!focusOverlay) {
+    return null;
+  }
+
+  return (
+    <div
+      aria-label={t("photo.focusOverlay", undefined, locale)}
+      className="pointer-events-none absolute rounded-[3px] border-2 border-focus shadow-[0_0_0_1px_color-mix(in_oklch,var(--app-ink)_42%,transparent),0_0_16px_color-mix(in_oklch,var(--app-focus)_52%,transparent)]"
+      data-focus-overlay="true"
+      role="img"
+      style={{
+        height: `${focusOverlay.height * 100}%`,
+        left: `${focusOverlay.x * 100}%`,
+        top: `${focusOverlay.y * 100}%`,
+        width: `${focusOverlay.width * 100}%`,
+      }}
+    />
   );
 }
 
@@ -594,5 +636,30 @@ export function Filmstrip({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function ShortcutHint({
+  label,
+  placement = "corner",
+  visible,
+}: {
+  label: string;
+  placement?: "corner" | "inline";
+  visible: boolean;
+}) {
+  if (!visible) {
+    return null;
+  }
+
+  const className =
+    placement === "inline"
+      ? "inline-grid min-w-6 place-items-center rounded-[4px] border border-stage-line bg-stage-toolbar px-1.5 py-0.5 text-[10px] font-ui-760 leading-none text-on-image/72"
+      : "pointer-events-none absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-[4px] border border-stage-line bg-stage-toolbar px-1 py-0.5 text-[10px] font-ui-760 leading-none text-on-image/78 shadow-[0_6px_18px_color-mix(in_oklch,var(--app-ink)_18%,transparent)]";
+
+  return (
+    <kbd className={className} data-shortcut-hint="true">
+      {label}
+    </kbd>
   );
 }

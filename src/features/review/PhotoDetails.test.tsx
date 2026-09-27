@@ -57,4 +57,27 @@ describe("PhotoDetails", () => {
     expect(markup).not.toContain("ISO");
     expect(markup).not.toContain("快门");
   });
+
+  it("shows a camera comment when one was read from metadata", () => {
+    const markup = renderToStaticMarkup(
+      <PhotoDetails locale="zh-CN" photo={photo({ comment: "第一轮精选" })} />,
+    );
+
+    expect(markup).toContain("评论");
+    expect(markup).toContain("第一轮精选");
+  });
+
+  it("renders an editable comment control when write-back is available", () => {
+    const markup = renderToStaticMarkup(
+      <PhotoDetails
+        locale="zh-CN"
+        onCommentSave={() => undefined}
+        photo={photo({ comment: "第一轮精选" })}
+      />,
+    );
+
+    expect(markup).toContain("<textarea");
+    expect(markup).toContain("第一轮精选");
+    expect(markup).toContain("保存评论");
+  });
 });

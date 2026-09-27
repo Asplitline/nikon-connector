@@ -1,5 +1,7 @@
 import { Eraser, Star } from "lucide-react";
+import { useState } from "react";
 import type { Rating } from "./types";
+import { resolvePreviewRating } from "./ratingPreview";
 import { starButtonClass } from "./styles";
 
 interface StarRatingProps {
@@ -28,6 +30,8 @@ export function StarRating({
   variant = "panel",
 }: StarRatingProps) {
   const isOverlay = variant === "overlay";
+  const [hoveredRating, setHoveredRating] = useState<Rating | null>(null);
+  const previewRating = resolvePreviewRating(value, hoveredRating);
 
   return (
     <div
@@ -37,17 +41,21 @@ export function StarRating({
           : "flex items-center gap-1 rounded-[10px] border border-line bg-surface p-[3px] whitespace-nowrap shadow-[0_1px_0_color-mix(in_oklch,var(--app-ink)_4%,transparent)] max-sm:max-w-full max-sm:overflow-x-auto"
       }
       aria-label={labels.rating(value)}
+      onMouseLeave={() => setHoveredRating(null)}
     >
       {[1, 2, 3, 4, 5].map((rating) => {
         const nextRating = rating as Rating;
-        const isActive = rating <= value;
+        const isActive = rating <= previewRating;
 
         return (
           <button
             className={starButtonClass(isActive, disabled, variant)}
             disabled={disabled}
             key={rating}
+            onBlur={() => setHoveredRating(null)}
             onClick={() => onChange(nextRating)}
+            onFocus={() => setHoveredRating(nextRating)}
+            onMouseEnter={() => setHoveredRating(nextRating)}
             title={labels.star(nextRating)}
             type="button"
           >
