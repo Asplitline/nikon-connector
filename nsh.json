@@ -1,0 +1,48 @@
+{
+  "name": "Nikon Connector",
+  "id": "com.shouyong.nikonconnector",
+  "version": "0.2.0",
+  "build": 1,
+  "icon": {
+    "ios": "assets/app-icon.png",
+    "android": {
+      "foreground": "assets/app-icon-foreground.png",
+      "background": "#fbba1b",
+      "monochrome": "assets/app-icon-foreground.png"
+    }
+  },
+  "theme": "src/theme/ios.json",
+  "appearance": "system",
+  "locales": ["zh-Hans", "en"],
+  "dependencies": {
+    "device-kit": { "path": "ext/device-kit" },
+    "nikon-link": { "path": "ext/nikon-link" },
+    "nsh-extra": { "version": "0.10.1", "features": ["share"] }
+  },
+  "capabilities": {
+    "fs": { "read": ["${cacheDir}"] },
+    "share": true,
+    "clipboard": true,
+    "application": true,
+    "statusBar": true
+  },
+  "ios": {
+    "infoPlist": {
+      "NSLocalNetworkUsageDescription": "Connects to your camera over its own Wi-Fi to read and save photos."
+    },
+    "infoPlistStrings": {
+      "en": {},
+      "zh-Hans": {
+        "NSLocalNetworkUsageDescription": "用来通过相机自己的 Wi-Fi 读取和保存照片。"
+      }
+    },
+    "launchScreen": {
+      "background": { "light": "#ffffff", "dark": "#000000" }
+    }
+  },
+  "android": {
+    "launchScreen": {
+      "background": { "light": "#f9f9f9", "dark": "#131313" }
+    }
+  }
+}

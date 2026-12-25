@@ -1,128 +1,33 @@
-# Nikon Connector Product Direction
+# 产品方向
 
-## Current Viable Directions
+## 为什么是手机
 
-At this stage, the most practical directions are:
+拍完的那几分钟，电脑不在身边，相机屏幕又太小，看不出焦点实不实，也发不出去。手机正好补上这一段：屏幕够看清楚，网络在手里，挑出来的几张马上能用。
 
-1. Fast desktop culling
-2. Selective export after culling
-3. Shooting review and EXIF insight
+所以手机版只做一件事：**在原地把能用的几张挑出来，带走。** 整卡备份、批量修图、RAW 后期仍然是电脑和读卡器的事。
 
-These directions match the main reason a Nikon user would choose a computer
-instead of a phone: larger-screen judgment, faster keyboard workflows, batch
-operations, direct file management, and a smoother path into editing tools.
+## 取舍
 
-The app should not compete with card readers or normal import tools by forcing
-users to copy everything before review. If the workflow is "import to computer,
-then inspect," a card reader, Finder, Lightroom, or NX Studio is simpler and
-faster. Nikon Connector's advantage is reading the camera card directly,
-helping users decide what matters, and exporting only the selected results.
+| 做 | 不做 | 原因 |
+|---|---|---|
+| 直接读卡，先看后存 | 先导入再看 | 一张卡上千张，手机存不下也等不起 |
+| 默认存 JPEG，RAW 可选 | 默认存 RAW | 手机上马上能用的是 JPEG，一张 RAW 有 25 MB 上下 |
+| 离线继续看、继续打标 | 必须连着才能用 | 相机热点一关、人一走开，选片还没完 |
+| 弃用只是打标 | 从手机上删卡里的照片 | 误删没法挽回，删除留给机身 |
+| 星级和备注写回相机 | 自己搞一套同步 | 回到电脑上，NX Studio 和 Lightroom 直接认得 |
+| 遥控拍摄够用就好 | 完整的机身菜单 | 三脚架、合影、低机位才用得上，参数只放四个常调的 |
 
-## Direction A: Direct Camera Culling
+## 桌面版的三个方向在手机上变成什么
 
-Use the computer as a focused review station while still reading from the
-connected camera or camera card. The user should be able to judge photos before
-committing disk space or importing a full shoot.
+- **直连选片**：保留，是主流程。键盘换成手势，拇指够得到所有操作。
+- **选后导出**：变成「存到手机」，目的地就是系统相册，存完可以直接分享。
+- **拍摄回顾**：保留，用来回看这次哪类照片留得多，参数慢慢读，不挡选片。
 
-Key ideas:
+## 以后可以考虑
 
-- Full-size preview with fast keyboard navigation.
-- 0-5 star rating from the keyboard.
-- Zoom for focus and detail checks.
-- Filters for unrated, rated, and high-rated photos.
-- Efficient review of large card contents without importing everything.
-- Local rating state when official camera write-back is unavailable.
-- Clear distinction between local marks and camera/file-visible metadata.
+先把真机验证做完再说。
 
-## Direction B: Selective Export After Culling
-
-Do not make import the first step. Use export as the result of culling: once the
-user has reviewed the card, copy only the current selection, rating threshold,
-or filtered set to the computer.
-
-Key ideas:
-
-- Export the current filtered result.
-- Export by rating threshold, such as 3 stars and above.
-- Export the current photo for one-off use.
-- Choose a destination folder and optional shoot name.
-- Detect duplicate exports.
-- Show an export summary with copied, skipped, and failed counts.
-- Open the completed export folder in Finder.
-- Later, hand off exported files to NX Studio, Lightroom, or Capture One.
-
-## Direction E: Shooting Review And EXIF Insight
-
-Use the app to help Nikon users understand what happened during a shoot before
-or after export. The insight should come from the card contents and local
-ratings; it should not require importing the entire shoot first.
-
-Key ideas:
-
-- Summarize photos by lens, focal length, aperture, shutter speed, and ISO.
-- Compare rating distribution by camera settings.
-- Highlight common risk patterns such as slow shutter or high ISO.
-- Show which settings produced the strongest keepers.
-- Provide a concise shoot summary after review.
-
-## Suggested Milestones
-
-### v0.2: Direct Culling Foundation
-
-- Stabilize real camera photo listing.
-- Improve thumbnail and preview cache behavior.
-- Persist local ratings per camera-card photo.
-- Add filters for all, unrated, rated, 3+, 4+, and 5-star photos.
-- Add sorting by capture time, filename, and rating.
-- Show whether ratings are local-only or written to camera/file metadata.
-
-### v0.3: Selective Export
-
-- Export the current filtered result.
-- Export photos at or above a selected star threshold.
-- Export the current selected photo.
-- Add duplicate detection.
-- Show export progress and a completion summary.
-- Open the export destination in Finder.
-
-### v0.4: Shooting Review
-
-- Read and normalize EXIF fields needed for review.
-- Summarize photos by lens, focal length, aperture, shutter speed, and ISO.
-- Correlate ratings with EXIF settings.
-- Show keep-rate summaries by setting group.
-- Highlight risk patterns such as slow shutter or high ISO.
-- Provide a concise shoot summary.
-
-## Later Inspiration Pool
-
-These ideas are intentionally deferred. They are useful product inspiration, but
-they should not drive the current implementation until the core desktop workflow
-is stable.
-
-### RAW And JPG Pair Workflow
-
-For users who shoot RAW+JPG, the app could pair `.NEF` and `.JPG` versions of
-the same shot, use JPG for fast preview, and keep RAW files attached to the same
-rating or selection decision.
-
-Possible future features:
-
-- Detect RAW+JPG pairs.
-- Apply one rating to both files.
-- Show whether a selected photo has RAW, JPG, or both.
-- Export or import only the selected RAW files.
-- Generate sidecar metadata when official camera write-back is unavailable.
-
-### Client Selection Mode
-
-For photographers working with clients, the app could offer a simplified review
-mode for selecting favorites without exposing technical controls.
-
-Possible future features:
-
-- Presentation-style review mode.
-- Client favorites separate from photographer ratings.
-- Exportable selection list.
-- Watermarked previews.
-- Locked-down controls to prevent accidental file or metadata changes.
+- 只看这次拍的：按上次连接的时间切分，回来接着上次看。
+- 连拍归组：一组里挑一张，其余一起弃用。
+- 大屏版面：iPad 和折叠屏上网格和看图并排。
+- 客户挑片：给别人看时只留「喜欢」，和自己的星级分开。

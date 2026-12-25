@@ -1,0 +1,816 @@
+_version: 2
+
+tabs.photos:
+  zh-Hans: 照片
+  en: Photos
+tabs.transfers:
+  zh-Hans: 传输
+  en: Transfers
+tabs.camera:
+  zh-Hans: 相机
+  en: Camera
+
+action.close:
+  zh-Hans: 关闭
+  en: Close
+action.cancel:
+  zh-Hans: 取消
+  en: Cancel
+action.done:
+  zh-Hans: 完成
+  en: Done
+action.retry:
+  zh-Hans: 重试
+  en: Try again
+action.retryAll:
+  zh-Hans: 全部重试
+  en: Retry all
+action.share:
+  zh-Hans: 分享
+  en: Share
+action.save:
+  zh-Hans: 存到手机
+  en: Save to phone
+action.saveRaw:
+  zh-Hans: 存 RAW
+  en: Save RAW
+action.saveJpeg:
+  zh-Hans: 存 JPEG
+  en: Save JPEG
+action.saveHeif:
+  zh-Hans: 存 HEIF
+  en: Save HEIF
+action.select:
+  zh-Hans: 选择
+  en: Select
+action.selectAll:
+  zh-Hans: 全选
+  en: Select all
+action.deselectAll:
+  zh-Hans: 取消全选
+  en: Deselect all
+action.clearFilters:
+  zh-Hans: 清除筛选
+  en: Clear filters
+action.settings:
+  zh-Hans: 去设置
+  en: Open Settings
+action.more:
+  zh-Hans: 更多
+  en: More
+action.back:
+  zh-Hans: 返回
+  en: Back
+action.undo:
+  zh-Hans: 撤销
+  en: Undo
+action.view:
+  zh-Hans: 查看
+  en: View
+action.resizePanel:
+  zh-Hans: 调整面板高度
+  en: Resize panel
+action.remove:
+  zh-Hans: 移除
+  en: Remove
+
+source.count:
+  zh-Hans: "%{camera} · %{count} 张"
+  en: "%{camera} · %{count} on card"
+source.reading:
+  zh-Hans: "正在读取 %{done} / %{total}"
+  en: "Reading %{done} of %{total}"
+source.offline:
+  zh-Hans: "离线 · 上次连接 %{when}"
+  en: "Offline · last connected %{when}"
+source.checking:
+  zh-Hans: 正在读取照片…
+  en: Reading photos…
+source.busy:
+  zh-Hans: 相机正忙，忙完接着读
+  en: Camera busy. Reading continues once it is free.
+source.failed:
+  zh-Hans: "%{reason}，下拉重试"
+  en: "%{reason}. Pull down to try again."
+source.connecting:
+  zh-Hans: 正在连接相机…
+  en: Connecting to the camera…
+source.demo:
+  zh-Hans: 演示照片
+  en: Demo photos
+source.demoOnly:
+  zh-Hans: 演示照片不能存到手机，也不能分享。
+  en: Demo photos cannot be saved or shared.
+source.exitDemo:
+  zh-Hans: 退出演示
+  en: Exit demo
+
+library.emptyTitle:
+  zh-Hans: 还没有连接相机
+  en: No camera connected
+library.emptyBody:
+  zh-Hans: 连上之后，卡上的照片会出现在这里。
+  en: Photos on the card show up here once the camera is connected.
+library.connect:
+  zh-Hans: 连接相机
+  en: Connect a camera
+library.demo:
+  zh-Hans: 先看演示照片
+  en: Try demo photos
+library.noMatch:
+  zh-Hans: 没有符合条件的照片
+  en: No matching photos
+library.cardEmptyTitle:
+  zh-Hans: 卡上还没有照片
+  en: The card is empty
+library.cardEmptyBody:
+  zh-Hans: 拍一张，它会自动出现在这里。
+  en: Take a photo and it appears here on its own.
+library.noCardBody:
+  zh-Hans: 插上存储卡后会自动读取。
+  en: Photos are read on their own once a card is in.
+library.busyBody:
+  zh-Hans: 可能在录像或停在菜单里，退出后会接着读。
+  en: It may be recording or showing a menu. Reading continues once it is free.
+library.failedBody:
+  zh-Hans: 把相机关掉再打开，然后重试。
+  en: Turn the camera off and on, then try again.
+library.noDate:
+  zh-Hans: 没有拍摄时间
+  en: No date
+library.count:
+  zh-Hans: "%{count} 张"
+  en: "%{count}"
+library.selected:
+  zh-Hans: "已选 %{count} 张"
+  en: "%{count} selected"
+library.conflicts:
+  zh-Hans: "%{count} 条备注待确认"
+  en: "Comments to review: %{count}"
+library.selectHint:
+  zh-Hans: 选择照片
+  en: Select photos
+
+filter.title:
+  zh-Hans: 筛选和排序
+  en: Filter and sort
+filter.marks:
+  zh-Hans: 标记
+  en: Marks
+filter.format:
+  zh-Hans: 格式
+  en: Format
+filter.sort:
+  zh-Hans: 排序
+  en: Sort by
+filter.mark.all:
+  zh-Hans: 全部照片
+  en: All photos
+filter.mark.unmarked:
+  zh-Hans: 未打标
+  en: Unmarked
+filter.mark.picked:
+  zh-Hans: 选用
+  en: Picked
+filter.mark.rejected:
+  zh-Hans: 弃用
+  en: Rejected
+filter.mark.stars3:
+  zh-Hans: 3 星以上
+  en: 3 stars and up
+filter.mark.stars4:
+  zh-Hans: 4 星以上
+  en: 4 stars and up
+filter.mark.stars5:
+  zh-Hans: 5 星
+  en: 5 stars
+filter.kind.any:
+  zh-Hans: 全部格式
+  en: All formats
+filter.kind.raw:
+  zh-Hans: RAW
+  en: RAW
+filter.kind.jpeg:
+  zh-Hans: JPEG
+  en: JPEG
+filter.kind.video:
+  zh-Hans: 视频
+  en: Video
+filter.order.newest:
+  zh-Hans: 最新在前
+  en: Newest first
+filter.order.oldest:
+  zh-Hans: 最早在前
+  en: Oldest first
+filter.order.rating:
+  zh-Hans: 星级从高到低
+  en: Highest rated first
+filter.order.name:
+  zh-Hans: 文件名
+  en: File name
+
+mark.pick:
+  zh-Hans: 选用
+  en: Pick
+mark.unpick:
+  zh-Hans: 取消选用
+  en: Unpick
+mark.picked:
+  zh-Hans: 已选用
+  en: Picked
+mark.reject:
+  zh-Hans: 弃用
+  en: Reject
+mark.unreject:
+  zh-Hans: 取消弃用
+  en: Unreject
+mark.rejected:
+  zh-Hans: 已弃用
+  en: Rejected
+mark.stars:
+  zh-Hans: "%{count} 星"
+  en: "%{count} stars"
+mark.star:
+  zh-Hans: "1 星"
+  en: "1 star"
+mark.noStars:
+  zh-Hans: 没打星
+  en: Unrated
+mark.rating:
+  zh-Hans: 星级
+  en: Rating
+mark.saved:
+  zh-Hans: 已存到手机
+  en: Saved to phone
+mark.writeRefused:
+  zh-Hans: 有照片没能写回相机，可能在机身上加了保护。
+  en: Some photos could not be updated on the camera. They may be protected.
+mark.rejectExplained:
+  zh-Hans: 弃用只是打标，不会删除卡上的照片。
+  en: Rejecting only marks a photo. Nothing is deleted from the card.
+mark.pickedMany:
+  zh-Hans: "已选用 %{count} 张"
+  en: "Picked %{count}"
+mark.rejectedMany:
+  zh-Hans: "已弃用 %{count} 张，不会删除卡上的照片"
+  en: "Rejected %{count}. Nothing is deleted from the card."
+
+save.queued:
+  zh-Hans: "%{count} 张已加入传输"
+  en: "Added to transfers: %{count}"
+save.queuedOffline:
+  zh-Hans: "%{count} 张已排队，连上相机后开始传"
+  en: "Queued %{count}. Transfers start when the camera connects."
+save.already:
+  zh-Hans: 已经在传输列表里了
+  en: Already in Transfers
+save.done:
+  zh-Hans: "已存好 %{count} 张"
+  en: "Saved %{count} to your library"
+save.queuedPartly:
+  zh-Hans: "%{count} 张已加入传输，N-RAW 视频存不进系统相册"
+  en: "Added to transfers: %{count}. N-RAW video cannot go into your photo library."
+save.rawVideo:
+  zh-Hans: N-RAW 视频存不进系统相册，要用电脑拷贝。
+  en: N-RAW video cannot go into your photo library. Copy it with a computer.
+save.recordsFull:
+  zh-Hans: 应用的记录存满了，新的改动没存下来。清空传输记录可以腾出地方。
+  en: This app's records are full and new changes were not kept. Clear the saved list to make room.
+
+share.preparing:
+  zh-Hans: "正在准备 %{done} / %{total}"
+  en: "Preparing %{done} of %{total}"
+share.offline:
+  zh-Hans: 有照片还没取到手机上，连上相机后再分享。
+  en: Some photos are still on the camera. Connect it, then share.
+share.failed:
+  zh-Hans: 没能准备好要分享的照片，再试一次。
+  en: Could not prepare the photos. Try again.
+
+viewer.position:
+  zh-Hans: "%{index} / %{total}"
+  en: "%{index} of %{total}"
+viewer.info:
+  zh-Hans: 参数
+  en: Info
+viewer.copyName:
+  zh-Hans: 复制文件名
+  en: Copy file name
+viewer.copied:
+  zh-Hans: 已复制文件名
+  en: File name copied
+viewer.showFocus:
+  zh-Hans: 显示对焦点
+  en: Show focus point
+viewer.needsCamera:
+  zh-Hans: 连上相机后可看大图
+  en: Connect the camera to see this larger
+viewer.loading:
+  zh-Hans: 正在读取更清楚的画面
+  en: Loading a sharper image
+viewer.loadFailed:
+  zh-Hans: 这张照片没读出来
+  en: Could not load this photo
+viewer.video:
+  zh-Hans: 视频要先存到手机再播放
+  en: Save the video to your phone to play it
+viewer.focusShown:
+  zh-Hans: 已标出对焦点
+  en: Focus point shown
+viewer.previous:
+  zh-Hans: 上一张
+  en: Previous photo
+viewer.next:
+  zh-Hans: 下一张
+  en: Next photo
+viewer.photo:
+  zh-Hans: "照片 %{name}"
+  en: "Photo %{name}"
+
+details.title:
+  zh-Hans: 照片参数
+  en: Photo info
+details.capturedAt:
+  zh-Hans: 拍摄时间
+  en: Captured
+details.size:
+  zh-Hans: 尺寸
+  en: Dimensions
+details.lens:
+  zh-Hans: 镜头
+  en: Lens
+details.focalLength:
+  zh-Hans: 焦段
+  en: Focal length
+details.aperture:
+  zh-Hans: 光圈
+  en: Aperture
+details.shutter:
+  zh-Hans: 快门
+  en: Shutter
+details.iso:
+  zh-Hans: ISO
+  en: ISO
+details.bias:
+  zh-Hans: 曝光补偿
+  en: Exposure comp.
+details.exposure:
+  zh-Hans: 拍摄参数
+  en: Exposure
+details.offline:
+  zh-Hans: 连上相机后可以读到拍摄参数。
+  en: Connect the camera to read the exposure settings.
+details.comment:
+  zh-Hans: 备注
+  en: Comment
+details.commentPlaceholder:
+  zh-Hans: 写点什么，比如客户选中的理由
+  en: "A note, such as why the client chose it"
+details.commentToCamera:
+  zh-Hans: 会写进相机卡上的照片。
+  en: Written to the photo on the camera card.
+details.commentAfterList:
+  zh-Hans: 读完照片列表后写进相机卡上的照片。
+  en: Written to the photo on the camera card once the photo list is read.
+details.commentLater:
+  zh-Hans: 先存在手机，连上相机后写进照片。
+  en: Kept on the phone, then written to the photo when the camera connects.
+details.commentPhone:
+  zh-Hans: 只存在这部手机上。
+  en: Kept on this phone only.
+details.conflict:
+  zh-Hans: 手机和相机里各有一句，点要留下的那句。
+  en: The phone and the camera each have a comment. Tap the one to keep.
+details.onPhone:
+  zh-Hans: 手机上的
+  en: On the phone
+details.onCamera:
+  zh-Hans: 相机里的
+  en: On the camera
+
+transfer.running:
+  zh-Hans: 正在传
+  en: In progress
+transfer.failed:
+  zh-Hans: 没传成
+  en: Not saved
+transfer.saved:
+  zh-Hans: 已存好
+  en: Saved
+transfer.clear:
+  zh-Hans: 清空记录
+  en: Clear list
+transfer.clearTitle:
+  zh-Hans: 清空已存好的记录？
+  en: Clear the saved list?
+transfer.clearNote:
+  zh-Hans: 相册里的照片不会删除，照片上的「已存」标记会去掉。
+  en: Photos stay in your library. Their saved marks are removed.
+transfer.emptyTitle:
+  zh-Hans: 还没有存过照片
+  en: Nothing saved yet
+transfer.emptyBody:
+  zh-Hans: 看图时点「存到手机」，或者在照片里多选几张一起存。
+  en: "Tap Save to phone while viewing, or select several in Photos."
+transfer.overall:
+  zh-Hans: "还剩 %{count} 个"
+  en: "%{count} left"
+transfer.waiting:
+  zh-Hans: 等待中
+  en: Waiting
+transfer.waitingCamera:
+  zh-Hans: 连上相机后继续
+  en: Continues when the camera connects
+transfer.waitingList:
+  zh-Hans: 读完照片列表后开始
+  en: Starts once the photo list is read
+transfer.waitingBusy:
+  zh-Hans: 相机忙完后继续
+  en: Continues once the camera is free
+transfer.waitingRetry:
+  zh-Hans: 照片列表没读全，去照片页重试
+  en: The photo list is incomplete. Try again in Photos
+transfer.waitingOther:
+  zh-Hans: 连上拍它的那台相机后继续
+  en: Continues when the camera that took it connects
+transfer.unsupported:
+  zh-Hans: 系统相册不收这个文件
+  en: Your photo library does not accept this file
+transfer.starting:
+  zh-Hans: 正在开始…
+  en: Starting…
+transfer.progress:
+  zh-Hans: "%{received} / %{total}"
+  en: "%{received} of %{total}"
+transfer.received:
+  zh-Hans: "已收到 %{received}"
+  en: "%{received} received"
+transfer.secondsLeft:
+  zh-Hans: "剩 %{count} 秒"
+  en: "%{count} s left"
+transfer.minutesLeft:
+  zh-Hans: "剩 %{count} 分钟"
+  en: "%{count} min left"
+transfer.savedAt:
+  zh-Hans: "%{when} 存入相册"
+  en: "Saved %{when}"
+transfer.accessTitle:
+  zh-Hans: 没有存照片的权限
+  en: Photos access is off
+transfer.accessBody:
+  zh-Hans: 在系统设置里允许本 App 添加照片，然后重试。
+  en: "Allow this app to add photos in Settings, then try again."
+transfer.open:
+  zh-Hans: 打开照片
+  en: Open photo
+
+failure.CAMERA_UNREACHABLE:
+  zh-Hans: 找不到相机
+  en: Camera not found
+failure.CAMERA_REFUSED:
+  zh-Hans: 相机没有接受连接
+  en: The camera refused the connection
+failure.CAMERA_BUSY:
+  zh-Hans: 相机正忙
+  en: The camera is busy
+failure.CAMERA_LOST:
+  zh-Hans: 和相机断开了
+  en: The camera disconnected
+failure.NO_CARD:
+  zh-Hans: 相机里没有存储卡
+  en: No card in the camera
+failure.PERMISSION_DENIED:
+  zh-Hans: 没有权限
+  en: Permission needed
+failure.UNSUPPORTED:
+  zh-Hans: 这台相机不支持
+  en: Not supported by this camera
+failure.NOT_FOUND:
+  zh-Hans: 照片不在卡上了
+  en: The photo is no longer on the card
+failure.CANCELLED:
+  zh-Hans: 已取消
+  en: Cancelled
+failure.STORAGE_FULL:
+  zh-Hans: 手机空间不够了
+  en: The phone is out of storage
+failure.SAVE_FAILED:
+  zh-Hans: 没能存进相册
+  en: Could not save to your photo library
+
+connect.via:
+  zh-Hans: 连接方式
+  en: Connection
+connect.wifi:
+  zh-Hans: Wi-Fi
+  en: Wi-Fi
+connect.cable:
+  zh-Hans: 数据线
+  en: Cable
+connect.step:
+  zh-Hans: "第 %{count} 步"
+  en: "Step %{count}"
+connect.stepDone:
+  zh-Hans: "第 %{count} 步，已完成"
+  en: "Step %{count}, done"
+connect.wifiCameraTitle:
+  zh-Hans: 打开相机的 Wi-Fi
+  en: Turn on the camera's Wi-Fi
+connect.wifiCameraBody:
+  zh-Hans: "相机上依次选：网络菜单 → 连接至智能设备 → Wi-Fi 连接（AP mode）→ 建立 Wi-Fi 连接。"
+  en: "On the camera: Network menu → Connect to smart device → Wi-Fi connection (AP mode) → Establish Wi-Fi connection."
+connect.wifiJoinTitle:
+  zh-Hans: 手机加入相机的网络
+  en: Join the camera's network
+connect.wifiJoinBodyIos:
+  zh-Hans: 打开「设置 → 无线局域网」，选相机屏幕上显示的名称，密码也在那里。
+  en: "Open Settings → Wi-Fi and choose the name shown on the camera. Its password is there too."
+connect.wifiJoinBodyAndroid:
+  zh-Hans: 选相机屏幕上显示的名称，密码也在那里。系统提示没有互联网时，选继续使用。
+  en: "Choose the name shown on the camera. Its password is there too. If the phone warns about no internet, stay connected."
+connect.wifiSettings:
+  zh-Hans: 打开 Wi-Fi 设置
+  en: Open Wi-Fi settings
+connect.wifiReturnTitle:
+  zh-Hans: 回到这里
+  en: Come back here
+connect.wifiReturnBody:
+  zh-Hans: 会自动连接。相机要是弹出确认，选「确定」。
+  en: "It connects on its own. If the camera asks to confirm, choose OK."
+connect.localNetwork:
+  zh-Hans: 第一次连接时 iPhone 会问能不能访问本地网络，要选「允许」。
+  en: "The first time, iPhone asks about devices on your local network. Choose Allow."
+connect.cableCameraTitle:
+  zh-Hans: 相机选「MTP/PTP」
+  en: Set the camera to MTP/PTP
+connect.cableCameraBody:
+  zh-Hans: "相机上依次选：网络菜单 → USB → MTP/PTP。"
+  en: "On the camera: Network menu → USB → MTP/PTP."
+connect.cablePlugTitle:
+  zh-Hans: 插上数据线并打开相机
+  en: Plug in the cable and turn the camera on
+connect.cablePlugBody:
+  zh-Hans: 要用能传数据的线，只能充电的线不行。
+  en: Use a data cable. Charge-only cables do not work.
+connect.cableAllowTitle:
+  zh-Hans: 允许访问
+  en: Allow access
+connect.cableAllowBody:
+  zh-Hans: 手机弹出询问时选「允许」，然后会自动连接。
+  en: "Choose Allow when the phone asks, and it connects on its own."
+connect.cableUnavailable:
+  zh-Hans: 这部手机不支持用数据线连接相机。
+  en: This phone cannot connect to a camera by cable.
+connect.connecting:
+  zh-Hans: 正在找相机…
+  en: Looking for the camera…
+connect.now:
+  zh-Hans: 连接
+  en: Connect
+connect.idle:
+  zh-Hans: 还没连上
+  en: Not connected yet
+connect.wifiMissingIos:
+  zh-Hans: 确认手机已经加入相机的 Wi-Fi，相机屏幕还亮着，系统设置里本 App 的「本地网络」也开着。
+  en: "Check that the phone is on the camera's Wi-Fi, the camera is awake, and Local Network is on for this app in Settings."
+connect.wifiMissingAndroid:
+  zh-Hans: 确认手机已经加入相机的 Wi-Fi，相机屏幕还亮着。
+  en: "Check that the phone is on the camera's Wi-Fi and the camera is awake."
+connect.wifiRefused:
+  zh-Hans: 在相机上退出当前的连接画面，重新建立一次 Wi-Fi 连接。
+  en: "On the camera, leave the connection screen and establish the Wi-Fi connection again."
+connect.cableRetry:
+  zh-Hans: 看看数据线松没松，相机是不是休眠了。重新插上会自动连接。
+  en: "Check that the cable is firmly in and the camera is awake. Plug it in again to connect."
+connect.cableDeniedIos:
+  zh-Hans: 在系统设置里允许本 App 使用相机，再试一次。
+  en: "Turn on Camera for this app in Settings, then try again."
+connect.cableDeniedAndroid:
+  zh-Hans: 再点一次「连接」，手机弹出询问时选「允许」或「确定」。
+  en: "Tap Connect again and allow access when the phone asks."
+connect.cableUnsupported:
+  zh-Hans: 相机的 USB 要选「MTP/PTP」。
+  en: Set USB on the camera to MTP/PTP.
+connect.advanced:
+  zh-Hans: 高级
+  en: Advanced
+connect.address:
+  zh-Hans: 相机地址
+  en: Camera address
+connect.addressNote:
+  zh-Hans: 相机和手机连在同一个路由器时才需要改。
+  en: Change this only when the camera and phone share a router.
+connect.resetAddress:
+  zh-Hans: 恢复默认地址
+  en: Reset address
+
+camera.connectedVia.wifi:
+  zh-Hans: 已通过 Wi-Fi 连接
+  en: Connected over Wi-Fi
+camera.connectedVia.usb:
+  zh-Hans: 已通过数据线连接
+  en: Connected by cable
+camera.demo:
+  zh-Hans: 演示模式，没有连接真相机
+  en: "Demo mode, no real camera"
+camera.battery:
+  zh-Hans: 电量
+  en: Battery
+camera.card:
+  zh-Hans: 存储卡
+  en: Card
+camera.cardFree:
+  zh-Hans: "剩 %{free} / %{total}"
+  en: "%{free} free of %{total}"
+camera.viewPhotos:
+  zh-Hans: 看照片
+  en: View photos
+camera.remote:
+  zh-Hans: 遥控拍摄
+  en: Remote shooting
+camera.remoteUnavailable:
+  zh-Hans: 这台相机不支持
+  en: Not supported by this camera
+camera.disconnect:
+  zh-Hans: 断开连接
+  en: Disconnect
+camera.firmware:
+  zh-Hans: "固件 %{version}"
+  en: "Firmware %{version}"
+
+prefs.title:
+  zh-Hans: 选片
+  en: Culling
+prefs.saveFormat:
+  zh-Hans: 存到手机的格式
+  en: Save format
+prefs.format.jpeg:
+  zh-Hans: JPEG
+  en: JPEG
+prefs.format.raw:
+  zh-Hans: RAW
+  en: RAW
+prefs.format.both:
+  zh-Hans: 两种都存
+  en: Both
+prefs.formatNote.jpeg:
+  zh-Hans: 只拍了 RAW 的照片，取相机生成的全尺寸 JPEG。
+  en: RAW-only photos use the full-size JPEG the camera embeds.
+prefs.formatNote.raw:
+  zh-Hans: 每张约 25 MB，传得慢一些。
+  en: "About 25 MB each, so they take longer."
+prefs.formatNote.both:
+  zh-Hans: 每张存一份 RAW 和一份 JPEG。
+  en: Saves a RAW and a JPEG of each photo.
+prefs.writeBack:
+  zh-Hans: 星级写回相机
+  en: Write ratings to camera
+prefs.writeBackDetail:
+  zh-Hans: 星级和备注会存进卡上的照片，电脑也能看到
+  en: Ratings and comments go into the photos on the card
+prefs.writeBackUnsupported:
+  zh-Hans: 这台相机不支持，只存在手机上
+  en: "Not supported by this camera, kept on the phone"
+prefs.autoAdvance:
+  zh-Hans: 打标后看下一张
+  en: Advance after marking
+prefs.storage:
+  zh-Hans: 存储空间
+  en: Storage
+prefs.cache:
+  zh-Hans: 离线看图的缓存
+  en: Offline photo cache
+prefs.clearCache:
+  zh-Hans: 清理缓存
+  en: Clear cache
+prefs.clearCacheTitle:
+  zh-Hans: 清理离线看图的缓存？
+  en: Clear the offline photo cache?
+prefs.clearCacheBody:
+  zh-Hans: 相册里的照片、星级和备注都会保留。再看大图要重新连相机。
+  en: "Your photo library, ratings and comments stay. You need the camera to see large photos again."
+
+remote.title:
+  zh-Hans: 遥控拍摄
+  en: Remote shooting
+remote.shutter:
+  zh-Hans: 按快门
+  en: Take photo
+remote.starting:
+  zh-Hans: 正在打开取景画面…
+  en: Starting live view…
+remote.lastShot:
+  zh-Hans: 查看刚拍的照片
+  en: View the last photo
+remote.liveView:
+  zh-Hans: "取景画面，点按对焦"
+  en: "Live view, tap to focus"
+remote.disconnected:
+  zh-Hans: 相机没连上
+  en: Camera not connected
+remote.unsupported:
+  zh-Hans: 这台相机不能遥控
+  en: This camera cannot be controlled
+remote.refused:
+  zh-Hans: 打不开取景画面
+  en: Could not start live view
+remote.refusedBody:
+  zh-Hans: 相机在回放、菜单或录像时不能取景。退出后画面会自己出来。
+  en: "Live view is off during playback, menus and recording. Leave those and the picture comes back."
+remote.focused:
+  zh-Hans: 对上了
+  en: In focus
+remote.notFocused:
+  zh-Hans: 没对上焦，换个位置再点。
+  en: "Could not focus. Tap somewhere else."
+remote.shootFailed:
+  zh-Hans: 没拍成。看看相机是不是没对上焦，或者卡满了。
+  en: "No photo taken. The camera may not have focused, or the card is full."
+remote.lockedByCamera:
+  zh-Hans: 由机身拨盘控制
+  en: Set on the camera
+remote.setFailed:
+  zh-Hans: 相机没有接受这个值
+  en: The camera did not accept that value
+remote.control.aperture:
+  zh-Hans: 光圈
+  en: Aperture
+remote.control.shutter:
+  zh-Hans: 快门
+  en: Shutter
+remote.control.iso:
+  zh-Hans: ISO
+  en: ISO
+remote.control.exposureBias:
+  zh-Hans: 补偿
+  en: Exp. comp.
+
+stats.title:
+  zh-Hans: 拍摄统计
+  en: Shooting stats
+stats.summary:
+  zh-Hans: "选用 %{picked} 张，占 %{rate}"
+  en: "%{picked} picked, %{rate} of the shoot"
+stats.none:
+  zh-Hans: 还没有选用的照片
+  en: No picks yet
+stats.range:
+  zh-Hans: "%{from} – %{to} · 共 %{count} 张"
+  en: "%{from} – %{to} · %{count} in total"
+stats.day:
+  zh-Hans: "%{from} · 共 %{count} 张"
+  en: "%{from} · %{count} in total"
+stats.measuring:
+  zh-Hans: "正在读参数，已读 %{done} / %{total}"
+  en: "Reading settings, %{done} of %{total}"
+stats.measured:
+  zh-Hans: "参数来自已读的 %{done} / %{total} 张，连上相机后继续读。"
+  en: "Based on %{done} of %{total}. The rest are read when the camera connects."
+stats.partly:
+  zh-Hans: "参数来自已读的 %{done} / %{total} 张，其余的没读到，下次打开再读。"
+  en: "Based on %{done} of %{total}. The rest could not be read and are tried again next time."
+stats.ratings:
+  zh-Hans: 星级分布
+  en: Ratings
+stats.dimension:
+  zh-Hans: 按参数看
+  en: By setting
+stats.lens:
+  zh-Hans: 镜头
+  en: Lens
+stats.focalLength:
+  zh-Hans: 焦段
+  en: Focal
+stats.aperture:
+  zh-Hans: 光圈
+  en: Aperture
+stats.shutter:
+  zh-Hans: 快门
+  en: Shutter
+stats.iso:
+  zh-Hans: ISO
+  en: ISO
+stats.picked:
+  zh-Hans: "选用 %{rate}"
+  en: "%{rate} picked"
+stats.watch:
+  zh-Hans: 值得留意
+  en: Worth a look
+stats.slowShutter:
+  zh-Hans: 快门偏慢
+  en: Slow shutter
+stats.slowShutterDetail:
+  zh-Hans: 慢于 1/焦距，容易拍糊
+  en: "Slower than 1/focal length, prone to blur"
+stats.highIso:
+  zh-Hans: 高 ISO
+  en: High ISO
+stats.highIsoDetail:
+  zh-Hans: ISO 6400 及以上
+  en: ISO 6400 and up
+stats.emptyTitle:
+  zh-Hans: 还没有照片可以统计
+  en: No photos to analyze
+stats.emptyBody:
+  zh-Hans: 连上相机读到照片后再来看。
+  en: Connect the camera and load some photos first.
