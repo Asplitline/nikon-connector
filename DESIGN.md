@@ -67,6 +67,7 @@
 | `grouped` | 分组列表页的底 |
 | `card` / `card-foreground` | 分组里的行。iOS 深色下是半透明的，在页面和面板上都比底色亮一档 |
 | `sheet` | 面板的底 |
+| `floating` | 直接浮在照片上的操作条的底（多选操作条、筛选条）。iOS 是七成实的，染在玻璃上，照片只透出一点颜色；Android 不透明 |
 | `foreground` / `muted-foreground` | 主文字 / 次要文字（对比度 ≥ 4.5:1） |
 | `border` | 分隔线、描边 |
 | `muted` | 占位块、未选中的 chip、分段的底 |

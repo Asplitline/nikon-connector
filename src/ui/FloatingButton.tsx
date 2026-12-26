@@ -14,6 +14,8 @@ export function FloatingButton(props: {
   accessibilityLabel?: string;
   icon?: ImageAsset;
   brand?: boolean;
+  /** 见 `Floating`。 */
+  overPhotos?: boolean;
   /** `lg` 和筛选条一样高。 */
   size?: "lg";
   disabled?: boolean;
@@ -22,7 +24,7 @@ export function FloatingButton(props: {
   const filled = () => props.brand && !props.disabled;
   const text = () => (props.size === "lg" ? "text-base font-semibold" : "text-lg font-medium");
   return (
-    <Floating class="shrink-0">
+    <Floating overPhotos={props.overPhotos} class="shrink-0">
       <BaseButton
         onPress={props.onPress}
         disabled={props.disabled}

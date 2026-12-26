@@ -58,13 +58,13 @@ export function Segmented<T extends string>(props: Choice<T> & { options: readon
   );
 }
 
-/** 浮在内容上的一条分段，每项写着有几个。位置不够时用 `stacked`，数字放到名字下面。 */
+/** 浮在照片上的一条分段，每项写着有几个。位置不够时用 `stacked`，数字放到名字下面。 */
 export function FloatingSegments<T extends string>(
   props: Choice<T> & { options: readonly { value: T; label: string; count: string }[]; stacked?: boolean },
 ) {
   const pick = picker(props);
   return (
-    <Floating class="min-w-0 flex-1">
+    <Floating overPhotos class="min-w-0 flex-1">
       <Tabs
         accessibilityLabel={props.label}
         class="h-(--control) flex-row p-1"

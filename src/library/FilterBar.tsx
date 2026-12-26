@@ -82,7 +82,7 @@ function TabsButton() {
       <View
         class={`size-(--control) transition duration-320 ease-out ${tabBarCollapsed() ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
       >
-        <Floating class="size-full items-center justify-center">
+        <Floating overPhotos class="size-full items-center justify-center">
           <IconButton icon={images} color="primary" label={t("library.showTabs")} onPress={expandTabBar} />
         </Floating>
       </View>
@@ -105,6 +105,7 @@ function SaveKeepers() {
     <View class="ps-2" style={appear.style}>
       <FloatingButton
         brand
+        overPhotos
         size="lg"
         icon={roomy() ? undefined : left() > 0 || keepers().pending ? save : saved}
         label={roomy() ? long() : left() > 0 ? formatCount(left()) : ""}

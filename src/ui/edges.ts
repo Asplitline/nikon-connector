@@ -1,4 +1,8 @@
+import { pixelRatio } from "nsh";
 import { ANDROID } from "../theme";
+
+/** 一个物理像素，和系统的分隔线一样细。 */
+export const hairline = () => 1 / pixelRatio();
 
 /** 内容滚到没有分隔线的边上要短短地淡出，不硬切。全应用一个长度。 */
 export const FADE = 12;

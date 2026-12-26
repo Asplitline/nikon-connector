@@ -24,7 +24,7 @@ export function ActionBar(props: { shown: boolean; children: JSX.Element }) {
         paddingBottom: ANDROID ? 0 : Math.max(safeArea().bottom, 12),
       }}
     >
-      <Floating shape={ANDROID ? "bar" : undefined} class={ANDROID ? "" : "w-full max-w-md self-center"}>
+      <Floating overPhotos shape={ANDROID ? "bar" : undefined} class={ANDROID ? "" : "w-full max-w-md self-center"}>
         <View
           role="toolbar"
           class="w-full max-w-xl flex-row items-stretch self-center px-2"

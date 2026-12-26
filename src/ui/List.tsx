@@ -1,14 +1,12 @@
-import { type ImageAsset, type JSX, pixelRatio, Text, View } from "nsh";
+import { type ImageAsset, type JSX, Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import check from "../../assets/icons/check.svg";
 import chevron from "../../assets/icons/chevron-right.svg";
 import { ANDROID, type ColorToken } from "../theme";
+import { hairline } from "./edges";
 import { Icon } from "./Icon";
 import { FOCUS, ripple } from "./press";
 import { titleWidth } from "./titleWidth";
-
-/** 一个物理像素，和系统的分隔线一样细。 */
-const hairline = () => 1 / pixelRatio();
 
 export function GroupTitle(props: { class?: string; children: string }) {
   return (
