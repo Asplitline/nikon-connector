@@ -16,7 +16,7 @@ export interface TransferRow {
 
 const sectionOf = ({ state }: Transfer): Section => (state === "failed" || state === "saved" ? state : "running");
 
-/** 分成正在传、没传成、已存好三组，空的组不出现。正在传的那个排最前，存好的新的在前。 */
+/** 分成正在传、没传成、已保存三组，空的组不出现。正在传的那个排最前，存好的新的在前。 */
 export function transferRows(items: readonly Transfer[]): TransferRow[] {
   const groups: Record<Section, Transfer[]> = { running: [], failed: [], saved: [] };
   for (const item of items) groups[sectionOf(item)].push(item);

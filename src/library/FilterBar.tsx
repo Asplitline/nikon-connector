@@ -1,35 +1,42 @@
-import { computed, createMotion, effect, fontScale, safeArea, untracked, View, windowSize } from "nsh";
+import { computed, createMotion, effect, fontScale, safeArea, untracked, View, type ViewRef, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import save from "../../assets/icons/arrow-down-to-line.svg";
-import saved from "../../assets/icons/smartphone-check-fill.svg";
+import saved from "../../assets/icons/circle-check.svg";
 import images from "../../assets/icons/images.svg";
 import { formatCount } from "../domain/format";
 import { QUICK_FILTERS, quickCounts, type QuickFilter } from "../domain/view";
+import { TIGHT_TEXT } from "../theme";
 import { MOTION } from "../theme/motion";
 import { hiddenAfterFade } from "../ui/fadeOut";
+import { floatsOver } from "../ui/edges";
 import { Floating } from "../ui/Floating";
 import { FloatingButton } from "../ui/FloatingButton";
 import { IconButton } from "../ui/IconButton";
 import { FloatingSegments } from "../ui/Segmented";
 import { keepers, saveKeepers } from "./actions";
-import { currentFormatFilter, currentMarkFilter, savable, selected, setMarkFilter, visiblePhotos } from "./browse";
+import { currentFormatFilter, currentMarkFilter, savable, selected, setMarkFilter } from "./browse";
 import { photos } from "./library";
 import { marks } from "./marks";
 import { expandTabBar, filterBarBottom, filterBarLift, tabBarCollapsed } from "./scrollState";
 
-/** 屏幕比这窄，或者字调大了，存的按钮就只留图标和数字。 */
+/** 屏幕比这窄，或者字调大了，存的按钮就只留图标。 */
 const ROOMY = 390;
 
-/** 名字和数字排成一行放不放得下，按一个字大概多宽估。 */
-const fitsOneLine = (options: readonly { label: string; count: string }[]) => {
-  const letters = [...options.map(({ label, count }) => label + count).join("")];
-  const text = letters.reduce((sum, letter) => sum + (letter > "\u2e80" ? 15 : 8.5), 0);
-  const room = Math.min(windowSize().width - safeArea().left - safeArea().right - 32, 448);
-  return text + options.length * 12 + 8 <= room;
+/** 标签栏收成圆钮后占的宽度，含右边的空。 */
+const TABS_BUTTON = 58;
+/** 存的按钮大概占多宽，含左边的空。 */
+const SAVE_BUTTON = 92;
+
+/** 这几项排成一行放不放得下，按一个字大概多宽估。 */
+const fitsOneLine = (texts: readonly string[]) => {
+  const letters = [...texts.join("")].reduce((sum, letter) => sum + (letter > "\u2e80" ? 15 : 8.5), 0);
+  const screen = Math.min(windowSize().width - safeArea().left - safeArea().right - 32, 448);
+  const room = screen - (tabBarCollapsed() ? TABS_BUTTON : 0) - (savable() ? SAVE_BUTTON : 0);
+  return letters * Math.min(fontScale(), TIGHT_TEXT) + texts.length * 12 + 8 <= room;
 };
 
 /** iOS 照片页底下的一条：收起来的标签栏、常用的筛选、一次存完。多选时让给操作条。 */
-export function FilterBar() {
+export function FilterBar(props: { over?: ViewRef | null }) {
   const shown = () => photos().length > 0 && selected() === null;
   const visibility = hiddenAfterFade(shown, MOTION.slow);
   const counts = computed(() => quickCounts(photos(), marks(), currentFormatFilter()));
@@ -44,6 +51,7 @@ export function FilterBar() {
     <View
       accessibilityElementsHidden={!shown()}
       importantForAccessibility={shown() ? "auto" : "no-hide-descendants"}
+      ios={floatsOver(shown() ? props.over : null, "bottom")}
       class={`absolute inset-x-0 bottom-0 items-center transition duration-320 ease-out ${shown() ? "opacity-100" : "opacity-0"}`}
       style={{
         pointerEvents: shown() ? "box-none" : "none",
@@ -60,7 +68,9 @@ export function FilterBar() {
           label={t("filter.marks")}
           options={options()}
           value={quick()}
-          stacked={tabBarCollapsed() || savable() || fontScale() > 1 || !fitsOneLine(options())}
+          // 有存的按钮时，张数标题下面已经写了，条上就只留名字
+          counts={!savable() && fitsOneLine(options().map(({ label, count }) => label + count))}
+          small={!fitsOneLine(options().map(({ label }) => label))}
           onChange={setMarkFilter}
         />
         <If when={savable()}>
@@ -77,7 +87,7 @@ function TabsButton() {
   return (
     <View
       class="transition-all duration-320 ease-out"
-      style={{ width: tabBarCollapsed() ? 58 : 0, visibility: visibility() }}
+      style={{ width: tabBarCollapsed() ? TABS_BUTTON : 0, visibility: visibility() }}
     >
       <View
         class={`size-(--control) transition duration-320 ease-out ${tabBarCollapsed() ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
@@ -96,11 +106,12 @@ function SaveKeepers() {
   const appear = createMotion();
   effect(() => void untracked(() => appear.play("fadeIn", { duration: MOTION.base })));
   const roomy = () => windowSize().width >= ROOMY && fontScale() <= 1;
-  const long = () => {
+  const done = () => t(keepers().pending ? "library.queuedShort" : "mark.saved");
+  /** 按钮上不写张数，读屏念。 */
+  const spoken = () => {
     if (left() > 0) return t("library.saveCount", { count: formatCount(left()) });
-    return t(keepers().pending ? "library.queuedShort" : "library.savedShort");
+    return keepers().pending || !keepers().refused ? done() : t("library.keepersPartly");
   };
-  const longest = () => [t("library.saveCount", { count: formatCount(visiblePhotos().length) }), t("library.queuedShort")];
   return (
     <View class="ps-2" style={appear.style}>
       <FloatingButton
@@ -108,9 +119,9 @@ function SaveKeepers() {
         overPhotos
         size="lg"
         icon={roomy() ? undefined : left() > 0 || keepers().pending ? save : saved}
-        label={roomy() ? long() : left() > 0 ? formatCount(left()) : ""}
-        longest={roomy() ? longest() : undefined}
-        accessibilityLabel={left() > 0 || keepers().pending || !keepers().refused ? long() : t("library.keepersPartly")}
+        label={roomy() ? (left() > 0 ? t("action.save") : done()) : ""}
+        longest={roomy() ? [t("library.queuedShort"), t("mark.saved")] : undefined}
+        accessibilityLabel={spoken()}
         disabled={left() === 0}
         onPress={saveKeepers}
       />

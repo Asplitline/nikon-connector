@@ -6,7 +6,7 @@ import type { Verdict } from "../domain/mark";
 import { capturedAt, formatBadge, isRawVideo, type Photo } from "../domain/photo";
 import { formatDateTime } from "../domain/format";
 import { haptic } from "../lib/haptics";
-import { type SaveFormat, settings, updateSettings } from "../settings";
+import { settings, updateSettings } from "../settings";
 import { sharePhotos, sharePreparing } from "../transfer/share";
 import { savedPhotoIds, saveStatus, saveToPhone } from "../transfer/transfers";
 import type { MenuSection } from "../ui/menu";
@@ -30,9 +30,9 @@ export const viewTransfers = (): ToastAction => ({
 });
 
 /** 排进传输，再告诉用户排上了没有。返回排上了没有。 */
-export function saveWithFeedback(photos: readonly Photo[], format?: SaveFormat): boolean {
+export function saveWithFeedback(photos: readonly Photo[]): boolean {
   if (stopForDemo()) return false;
-  const { added: count, refused } = saveToPhone(photos, format);
+  const { added: count, refused } = saveToPhone(photos);
   const action = viewTransfers();
   if (count === 0) {
     if (refused > 0) toast(t("save.rawVideo"), { kind: "info" });
@@ -64,7 +64,7 @@ export async function shareWithFeedback(photos: readonly Photo[]): Promise<boole
   return failure === null;
 }
 
-/** 第一次弃用时说明一次：不会删卡上的照片。 */
+/** 第一次舍弃时说明一次：不会删卡上的照片。 */
 export function explainReject(verdict: Verdict | null): void {
   if (verdict !== "rejected" || settings().rejectExplained) return;
   updateSettings({ rejectExplained: true });

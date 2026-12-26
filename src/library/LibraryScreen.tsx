@@ -1,4 +1,4 @@
-import { computed, createMotion, effect, List, type ListRef, safeArea, type ScrollEvent, signal, Text, token, untracked, View, windowSize } from "nsh";
+import { computed, createMotion, effect, type GestureResponderEvent, List, type ListRef, safeArea, type ScrollEvent, signal, Text, token, untracked, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { BackHandler } from "nsh/mobile";
 import chart from "../../assets/icons/chart-column.svg";
@@ -8,6 +8,7 @@ import { currentTab, openPage } from "../app/nav";
 import { cameraLink, reconnect } from "../camera/connection";
 import { formatCount, formatDay } from "../domain/format";
 import { type GridRow, gridRows, plainRows } from "../domain/view";
+import { clamp } from "../lib/clamp";
 import { settings } from "../settings";
 import { ANDROID } from "../theme";
 import { MOTION } from "../theme/motion";
@@ -38,6 +39,7 @@ import {
 } from "./browse";
 import { FilterBar } from "./FilterBar";
 import { sortSection, zoomSection } from "./filterMenu";
+import { createDragSelect, DRAG_SELECT } from "./dragSelect";
 import { createGridZoom, gridColumns } from "./gridZoom";
 import { LibraryEmpty } from "./LibraryEmpty";
 import { LibraryHeader } from "./LibraryHeader";
@@ -49,6 +51,8 @@ import { SelectionBar } from "./SelectionBar";
 
 /** iOS 的操作条是浮着的，和照片之间空出一点。 */
 const BAR_GAP = ANDROID ? 0 : 16;
+/** 最后一排照片下面再空一点。 */
+const END_GAP = 8;
 
 /** 底栏多高，含安全区。标签栏藏着时不会重新量，转屏后是旧的，所以多选时按操作条算。 */
 const bottomBar = () => (selected() !== null ? safeArea().bottom + ACTION_BAR + BAR_GAP : tabBarHeight());
@@ -77,6 +81,7 @@ export function LibraryScreen() {
   const openStats = () => openPage({ page: "stats" });
   const toggleAll = () => toggleGroup(visiblePhotos());
   const nothing = () => visiblePhotos().length === 0;
+  const grid = signal<ListRef | null>(null);
   return (
     <Page
       title={selecting() ? selectionTitle() : t("tabs.photos")}
@@ -109,20 +114,20 @@ export function LibraryScreen() {
         </If>
       }
     >
-      <PhotoGrid />
+      <PhotoGrid onList={grid.set} />
       <If when={!selecting()}>
         <BarWash height={tabBarHeight()} />
       </If>
       <If when={!ANDROID}>
-        <LibraryHeader />
-        <FilterBar />
+        <LibraryHeader over={grid()} />
+        <FilterBar over={grid()} />
       </If>
       <SelectionBar />
     </Page>
   );
 }
 
-function PhotoGrid() {
+function PhotoGrid(props: { onList: (list: ListRef) => void }) {
   const gap = token("grid-gap");
   const hit = token("hit");
   const edge = ANDROID ? gap : 0;
@@ -188,12 +193,47 @@ function PhotoGrid() {
   const zoom = createGridZoom(grid.scale, (x, y) =>
     origin.set({ x, y: onScreen.first > 0 ? y : ANDROID ? 0 : headerHeight() }),
   );
+  const columnAt = (x: number) => clamp(Math.floor((x - safeArea().left - edge) / (size() + gap)), 0, gridColumns() - 1);
+  /** 第一排照片的上沿在屏幕上多高，滚过去了是负数。手指按下时从按着的那排反推。 */
+  let gridTop = 0;
+  let pressed: string | null = null;
+  /** 列表自己报的滚动位置。 */
+  let scrolled = 0;
+  /** 滚动位置和 `gridTop` 差多少。按下时量，几百行累下来的取整误差不会带进来。 */
+  let scrollBase = 0;
   /** 记下手指按着的是哪张。 */
-  const touch = (row: GridRow, x: number, y: number) => {
-    const column = Math.floor((x - safeArea().left - edge) / (size() + gap));
-    const photo = row.photos[Math.min(Math.max(column, 0), row.photos.length - 1)];
-    if (!zoom.pinching()) anchor = { id: photo.id, at: y / windowSize().height };
+  const touch = (row: GridRow, { pageX, pageY, locationY }: GestureResponderEvent) => {
+    if (zoom.pinching()) return;
+    const photo = row.photos[Math.min(columnAt(pageX), row.photos.length - 1)];
+    anchor = { id: photo.id, at: pageY / windowSize().height };
+    pressed = photo.id;
+    gridTop = pageY - locationY - rowOf(photo.id) * (size() + gap);
+    scrollBase = scrolled + gridTop;
   };
+
+  // 连选只有 iOS 有，那边每一行都是照片、一样高，位置可以直接算
+  const indexAt = (x: number, y: number) => Math.floor((y - gridTop) / (size() + gap)) * gridColumns() + columnAt(x);
+  const gestures = ANDROID
+    ? zoom.handlers
+    : createDragSelect(
+        {
+          pressed: () => pressed,
+          nearestPhoto: (x, y) => visiblePhotos()[clamp(indexAt(x, y), 0, visiblePhotos().length - 1)]?.id ?? null,
+          edges: () => ({ top: headerHeight(), bottom: windowSize().height - bottomBar() }),
+          scrollBy: (distance) => {
+            const highest = windowSize().height - endRoom() - END_GAP - rows().length * (size() + gap);
+            const lowest = headerHeight() + above;
+            const next = clamp(gridTop - distance, Math.min(highest, lowest), lowest);
+            // 已经到头
+            if (next === gridTop) return;
+            gridTop = next;
+            tracker.release();
+            list.scrollToOffset({ offset: scrollBase - gridTop, animated: false });
+          },
+        },
+        zoom.handlers,
+      );
+
   let columnsBefore = untracked(gridColumns);
   effect(() => {
     const now = gridColumns();
@@ -216,6 +256,7 @@ function PhotoGrid() {
     scrollEventThrottle: 50,
     onScrollDragStart: tracker.dragStart,
     onScroll: ({ offset, contentSize, size: viewport }: ScrollEvent) => {
+      scrolled = offset.y;
       const y = offset.y + headerHeight();
       tracker.move({
         y,
@@ -236,20 +277,25 @@ function PhotoGrid() {
 
   return (
     <List
-      ref={list}
+      ref={(ref: ListRef) => {
+        list = ref;
+        props.onList(ref);
+      }}
       testID="photo-grid"
       {...(ANDROID ? {} : scrollProps)}
       each={rows()}
       keyExtractor={(row) => row.key}
       estimatedItemSize={size() + gap}
       class="flex-1"
-      {...zoom.handlers}
+      {...gestures}
+      panActivation={!ANDROID && selected() !== null ? DRAG_SELECT : undefined}
+      onTouchStartCapture={() => void (pressed = null)}
       scrollable={!zoom.pinching()}
       style={{ ...grid.style, transformOrigin: [origin().x, origin().y] }}
       contentStyle={{
         paddingLeft: safeArea().left,
         paddingRight: safeArea().right,
-        paddingBottom: ANDROID ? 8 : endRoom() + 8,
+        paddingBottom: ANDROID ? END_GAP : endRoom() + END_GAP,
       }}
       contentInset={ANDROID ? undefined : { top: headerHeight() }}
       scrollbarInset={ANDROID ? undefined : { top: headerHeight(), bottom: endRoom() }}
@@ -285,7 +331,7 @@ function PhotoGrid() {
           <View
             class="flex-row"
             style={{ gap, paddingBottom: gap, paddingStart: edge }}
-            onTouchStart={(event) => touch(row(), event.pageX, event.pageY)}
+            onTouchStart={(event) => touch(row(), event)}
           >
             <Each of={row().photos} key="index">
               {(photo) => <PhotoCell photo={photo()} size={size()} />}

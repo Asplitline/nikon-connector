@@ -1,10 +1,12 @@
 import { type ImageAsset, type JSX, Text, View } from "nsh";
-import { Button as BaseButton } from "nsh/base";
+import { Button as BaseButton, MenuButton } from "nsh/base";
 import check from "../../assets/icons/check.svg";
 import chevron from "../../assets/icons/chevron-right.svg";
+import updown from "../../assets/icons/chevrons-up-down.svg";
 import { ANDROID, type ColorToken } from "../theme";
 import { hairline } from "./edges";
 import { Icon } from "./Icon";
+import { menuItems, type MenuSection, runMenuItem } from "./menu";
 import { FOCUS, ripple } from "./press";
 import { titleWidth } from "./titleWidth";
 
@@ -124,18 +126,43 @@ export interface RowProps {
   onPress?: () => void;
 }
 
+const ROW = "min-h-(--row) flex-row items-center gap-3.5 overflow-hidden rounded-(--radius-seam) bg-card px-4";
+
+/** 点开系统菜单、从几项里选一项的一行，右边写着现在是哪项。 */
+export function MenuRow(props: { title: string; value: string; sections: readonly MenuSection[] }) {
+  return (
+    <View class={ROW}>
+      <RowBody
+        title={props.title}
+        // 只有右边的值能点，菜单才贴着它弹出来
+        trailing={
+          <MenuButton
+            items={menuItems(props.sections)}
+            onSelect={(event) => runMenuItem(props.sections, event.id)}
+            accessibilityLabel={`${props.title}, ${props.value}`}
+            android={ripple()}
+            class={`-me-4 min-h-(--row) flex-row items-center gap-1.5 pe-4 ps-6 active:opacity-60 ${FOCUS}`}
+          >
+            <Text class="text-lg text-muted-foreground">{props.value}</Text>
+            <Icon src={updown} size={16} color="muted-foreground" />
+          </MenuButton>
+        }
+      />
+    </View>
+  );
+}
+
 /** 列表里的一行。给了 `onPress` 整行可点。 */
 export function Row(props: RowProps) {
-  const box = "min-h-(--row) flex-row items-center gap-3.5 overflow-hidden rounded-(--radius-seam) bg-card px-4";
   return (
-    <If when={props.onPress} else={<View class={box}><RowBody {...props} /></View>}>
+    <If when={props.onPress} else={<View class={ROW}><RowBody {...props} /></View>}>
       <BaseButton
         onPress={props.onPress}
         disabled={props.disabled}
         role={props.checked === undefined ? "button" : "radio"}
         accessibilityState={props.checked === undefined ? undefined : { checked: props.checked }}
         android={ripple()}
-        class={`${box} active:bg-pressed ${FOCUS}`}
+        class={`${ROW} active:bg-pressed ${FOCUS}`}
       >
         <RowBody {...props} />
       </BaseButton>

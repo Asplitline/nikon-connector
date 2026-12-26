@@ -25,7 +25,7 @@ use crate::{
     live_view::Feed,
     ptp::{RATINGS, event},
     queue::{Entry, Job, Key, Kind, Order, Queue, Scope, Step, Tier},
-    transfer::{Download, Extract},
+    transfer::{Download, Extract, FIRST_CHUNK, MIN_CHUNK},
 };
 
 /// 问尼康有没有新事件的间隔：平时，和取景、刚拍完时。
@@ -160,8 +160,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Default)]
 struct State {
     queue: Queue,
-    /// 正在做的任务；让它停要等它这一段做完。
-    running: Option<Key>,
+    /// 正在做的任务，和它做完这一段之后排到哪一档；让它停要等它这一段做完。
+    running: Option<(Key, Tier)>,
     stop_running: bool,
     events: VecDeque<LinkEvent>,
     /// 换过卡，还没重新读句柄：手上的句柄都不能用。
@@ -178,6 +178,22 @@ struct Shared {
     files: Waiting<PathBuf>,
     infos: Waiting<ShootingInfo>,
     finished: watch::Sender<bool>,
+}
+
+impl State {
+    /// 又有人要同一张图，这次是 `tier` 这么急。
+    fn renew(&mut self, key: &Key, tier: Tier) {
+        match &mut self.running {
+            Some((running, at)) if running == key => {
+                if tier < *at {
+                    *at = tier;
+                    // 刚说过不用备着了，现在真的要，接着做完。
+                    self.stop_running = false;
+                }
+            }
+            _ => self.queue.renew(key, tier),
+        }
+    }
 }
 
 impl Shared {
@@ -414,7 +430,7 @@ impl Session {
             self.shared
                 .submit(Entry::new(tier, order, Scope::Card, Some(key), job));
         } else {
-            lock(&self.shared.state).queue.renew(&key);
+            lock(&self.shared.state).renew(&key, tier);
         }
         answer(receiver).await
     }
@@ -500,7 +516,34 @@ impl Session {
 
     pub(crate) async fn full_image(&self, handle: u32, key: String) -> Outcome<PathBuf> {
         let line = (Kind::Full(handle), Tier::Urgent, Order::Lifo);
+        match self.full_size(line, handle, key.clone(), None).await {
+            // 可能撞上了刚停掉、还没收拾完的 `prefetch_full_image`，再要一次就是自己的任务了。
+            Err(Failure::Cancelled) => self.full_size(line, handle, key, None).await,
+            outcome => outcome,
+        }
+    }
+
+    /// 提前备着 `full_image` 要的那张，相机没别的事才取。和它是同一个任务：
+    /// 取到一半真的要看了，接着取完，不用从头来。
+    pub(crate) async fn prefetch_full_image(&self, handle: u32, key: String) -> Outcome<PathBuf> {
+        let line = (Kind::Full(handle), Tier::Idle, Order::Lifo);
         self.full_size(line, handle, key, None).await
+    }
+
+    /// 不用备着了；`full_image` 已经在等它的话照样取完。
+    pub(crate) fn cancel_prefetch(&self, handle: u32, id: String) {
+        let kind = Kind::Full(handle);
+        let key = Key { kind, id };
+        let mut state = lock(&self.shared.state);
+        if state.running.as_ref() == Some(&(key.clone(), Tier::Idle)) {
+            state.stop_running = true;
+            return;
+        }
+        let waiting = state.queue.take_idle(&key);
+        drop(state);
+        if let Some(entry) = waiting {
+            entry.job.fail(Failure::Cancelled);
+        }
     }
 
     /// 和 `full_image` 是同一个文件，在后台一个一个取。两边各排各的队，取消这个不影响那个。
@@ -549,6 +592,12 @@ impl Session {
     ) -> Outcome<PathBuf> {
         let cache = self.cache.clone();
         let key = id.clone();
+        // 还不知道多快时，猜着取的先要一小块，刚好有人要看别的也不用多等。
+        let first = if line.1 == Tier::Idle {
+            MIN_CHUNK
+        } else {
+            FIRST_CHUNK
+        };
         let mut started = None;
         let mut work = move |camera: &mut Camera, report: &Report| {
             let known = camera.known_as(handle, &key)?;
@@ -570,7 +619,12 @@ impl Session {
                             offset,
                             length,
                             turn,
-                        } => (Extract::new(handle, &head, offset, length, to)?, turn),
+                        } => {
+                            // 读文件头已经花了一会儿，先让一次。
+                            let extract = Extract::new(handle, &head, (offset, length), first, to)?;
+                            started = Some((extract, turn));
+                            return Ok(None);
+                        }
                     }
                 }
             };
@@ -708,7 +762,11 @@ impl Session {
     fn cancel(&self, key: &Key) {
         let waiting = {
             let mut state = lock(&self.shared.state);
-            if state.running.as_ref() == Some(key) {
+            if state
+                .running
+                .as_ref()
+                .is_some_and(|(running, _)| running == key)
+            {
                 // 等它做完手上这一段。
                 state.stop_running = true;
                 return;
@@ -910,7 +968,7 @@ impl Worker {
                 return Next::Poll;
             }
             if let Some(entry) = state.queue.pop(Tier::Urgent) {
-                state.running = entry.key.clone();
+                state.running = entry.key.clone().map(|key| (key, entry.tier));
                 return Next::Job(entry);
             }
             let frame = self.camera.next_frame();
@@ -918,9 +976,9 @@ impl Worker {
             if frame_due && !self.job_turn {
                 return Next::Frame;
             }
-            for tier in [Tier::List, Tier::Background] {
+            for tier in [Tier::List, Tier::Background, Tier::Idle] {
                 if let Some(entry) = state.queue.pop(tier) {
-                    state.running = entry.key.clone();
+                    state.running = entry.key.clone().map(|key| (key, entry.tier));
                     return Next::Job(entry);
                 }
             }
@@ -954,7 +1012,9 @@ impl Worker {
     fn advance(&mut self, mut entry: Entry) {
         let step = entry.job.step(&mut self.camera);
         let mut state = lock(&self.shared.state);
-        state.running = None;
+        if let Some((_, tier)) = state.running.take() {
+            entry.tier = tier;
+        }
         let stopped = std::mem::take(&mut state.stop_running);
         if step == Step::Done {
             return;
@@ -1054,7 +1114,7 @@ mod tests {
 
     /// 刚从相机收完、还横着的一张图。
     fn received(to: &std::path::Path, content: &[u8]) -> Fetched {
-        let extract = Extract::new(1, content, 0, 0, to.to_owned()).unwrap();
+        let extract = Extract::new(1, content, (0, 0), FIRST_CHUNK, to.to_owned()).unwrap();
         Fetched::Raw(extract, 6)
     }
 

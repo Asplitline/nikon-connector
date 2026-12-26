@@ -46,20 +46,22 @@ for (const platform of ["ios", "android"] as const) {
 
   test(`${platform}: 演示照片存不了，要说明原因`, async () => {
     const app = await openDemo(platform);
+    // 看图页的「保存」在系统菜单里，无界面环境点不开，从筛选后的一键存走
     await app.press("label:/照片 DSC_0429/");
-    await app.press("label:存到手机");
-    await app.waitFor("text:演示照片不能存到手机，也不能分享。");
+    await app.press("role:toolbar >> label:选用");
+    await app.press("label:返回");
+    await app.press(platform === "ios" ? "label:/^选用, 1$/" : "label:选用");
+    await app.press(platform === "ios" ? "label:/^保存 \\d+ 张$/" : "text:全部保存");
+    await app.waitFor("text:演示照片不能保存，也不能分享。");
   });
 
   test(`${platform}: 看图时底下只放判断去留要用的`, async () => {
     const app = await openDemo(platform);
     await app.press("label:/照片 DSC_0429/");
-    await app.waitFor("role:toolbar >> label:弃用");
-    // 分享和参数在右上角「更多」里；系统菜单在无界面环境里点不开
+    await app.waitFor("role:toolbar >> label:舍弃");
+    // 保存、分享和参数在右上角「更多」里；系统菜单在无界面环境里点不开
+    expect(app.shows("label:保存")).toBe(false);
     expect(app.shows("label:分享")).toBe(false);
-    // 存到手机不算判断去留，挪到右上角，一下就能点到
-    expect(app.shows("role:toolbar >> label:存到手机")).toBe(false);
-    expect(app.shows("label:存到手机")).toBe(true);
     await app.press("role:toolbar >> label:选用");
     await app.waitFor("text:已选用");
     await app.press("label:取消选用");

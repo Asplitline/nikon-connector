@@ -126,6 +126,8 @@ export const demoLink: CameraLink = {
   comment: async () => "",
   setComment: unsupported,
   download: unsupported,
+  prefetchFullImage: unsupported,
+  cancelPrefetch: () => {},
   extractJpeg: unsupported,
   cancelDownload: () => {},
   startLiveView: unsupported,

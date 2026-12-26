@@ -1,17 +1,20 @@
 import { effect, Scroll, type ScrollRef, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
+import gear from "../../assets/icons/settings.svg";
 import { booted } from "../app/boot";
 import { tabBarHeight } from "../app/chrome";
+import { openPage } from "../app/nav";
 import { StatusWash } from "../ui/BarWash";
 import { behindBar, PAGE_FADE } from "../ui/edges";
+import { Floating } from "../ui/Floating";
+import { IconButton } from "../ui/IconButton";
 import { Page } from "../ui/Page";
 import { PageTitle } from "../ui/PageTitle";
 import { CameraCard, linkDetail } from "./CameraCard";
 import { ConnectGuide } from "./ConnectGuide";
 import { cameraLink } from "./connection";
-import { Preferences } from "./Preferences";
 
-/** 连接相机，连上之后看它的状态；选片偏好和存储空间也在这里。 */
+/** 连接相机，连上之后看它的状态。设置在齿轮里。 */
 export function CameraScreen() {
   let scroll!: ScrollRef;
   let connected = untracked(cameraLink) !== null;
@@ -22,8 +25,12 @@ export function CameraScreen() {
     // 连上、断开时上半页整个换了，从头看起
     scroll.scrollTo({ y: 0, animated: false });
   });
+  const detail = () => {
+    const link = cameraLink();
+    return link ? linkDetail(link) : undefined;
+  };
   return (
-    <Page title={t("tabs.camera")} tabBar={tabBarHeight()} ownHeader grouped>
+    <Page title={t("tabs.camera")} tabBar={tabBarHeight()} ownHeader grouped actions={<SettingsButton />}>
       <Scroll
         ref={scroll}
         testID="camera"
@@ -34,18 +41,27 @@ export function CameraScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        <If when={cameraLink()} else={<PageTitle title={t("tabs.camera")} />}>
-          {(link) => <PageTitle title={link().info.model} detail={linkDetail(link())} />}
-        </If>
+        <PageTitle
+          title={cameraLink()?.info.model ?? t("tabs.camera")}
+          detail={detail()}
+          actions={
+            <Floating>
+              <SettingsButton />
+            </Floating>
+          }
+        />
         <View class="gap-6 pt-2">
           {/* 引导按上次的连接方式打开，要等设置读好 */}
           <If when={cameraLink()} else={<If when={booted()}><ConnectGuide /></If>}>
             {(link) => <CameraCard link={link()} />}
           </If>
-          <Preferences />
         </View>
       </Scroll>
       <StatusWash />
     </Page>
   );
+}
+
+function SettingsButton() {
+  return <IconButton icon={gear} label={t("prefs.screen")} onPress={() => openPage({ page: "settings" })} />;
 }

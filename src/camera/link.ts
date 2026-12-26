@@ -22,6 +22,8 @@ export interface CameraLink
       | "comment"
       | "setComment"
       | "download"
+      | "prefetchFullImage"
+      | "cancelPrefetch"
       | "extractJpeg"
       | "cancelDownload"
       | "startLiveView"

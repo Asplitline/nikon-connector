@@ -4,7 +4,7 @@ import type { SortOrder } from "./domain/view";
 import { saveSoon } from "./lib/persist";
 
 export const SAVE_FORMATS = ["jpeg", "raw", "both"] as const;
-/** 存到手机的内容。只有 RAW 的照片存 JPEG 时，用 RAW 里内嵌的全尺寸图。 */
+/** 保存到相册的内容。只有 RAW 的照片存 JPEG 时，用 RAW 里内嵌的全尺寸图。 */
 export type SaveFormat = (typeof SAVE_FORMATS)[number];
 
 export interface RememberedCamera {
@@ -31,7 +31,7 @@ export interface Settings {
   sort: SortOrder;
   /** 照片网格一行几张。 */
   gridColumns: number;
-  /** 已经说明过「弃用不会删照片」。 */
+  /** 已经说明过「舍弃不会删照片」。 */
   rejectExplained: boolean;
 }
 

@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use crate::{ReadPriority, camera::Camera, error::Failure};
 
-/// 三档优先级，前面的先做。
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// 四档优先级，前面的先做。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Tier {
     /// 界面正在等的。
     Urgent,
@@ -13,6 +13,8 @@ pub(crate) enum Tier {
     List,
     /// 下载，和顺带读的参数、星级、文件信息。
     Background,
+    /// 猜用户接下来会要的，别的都做完了才轮到。
+    Idle,
 }
 
 impl From<ReadPriority> for Tier {
@@ -129,11 +131,22 @@ impl Lanes {
         };
         Some(entry)
     }
+
+    fn take(&mut self, key: &Key) -> Option<Entry> {
+        [Order::Fifo, Order::Lifo].into_iter().find_map(|order| {
+            let lane = self.lane(order);
+            let ticket = *lane
+                .iter()
+                .find(|(_, entry)| entry.key.as_ref() == Some(key))?
+                .0;
+            lane.remove(&ticket)
+        })
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct Queue {
-    tiers: [Lanes; 3],
+    tiers: [Lanes; 4],
     next_ticket: u64,
 }
 
@@ -153,21 +166,18 @@ impl Queue {
 
     /// 取出排着队的 `key`。
     pub(crate) fn take(&mut self, key: &Key) -> Option<Entry> {
-        self.tiers.iter_mut().find_map(|lanes| {
-            [Order::Fifo, Order::Lifo].into_iter().find_map(|order| {
-                let lane = lanes.lane(order);
-                let ticket = *lane
-                    .iter()
-                    .find(|(_, entry)| entry.key.as_ref() == Some(key))?
-                    .0;
-                lane.remove(&ticket)
-            })
-        })
+        self.tiers.iter_mut().find_map(|lanes| lanes.take(key))
     }
 
-    /// 又有人要同一张图：当作刚来的，排到前面。
-    pub(crate) fn renew(&mut self, key: &Key) {
+    /// 取出排着队、还没有人急着要的 `key`。
+    pub(crate) fn take_idle(&mut self, key: &Key) -> Option<Entry> {
+        self.tiers[Tier::Idle as usize].take(key)
+    }
+
+    /// 又有人要同一张图：当作刚来的，排到前面；这次要得更急的，换到更急的那一档。
+    pub(crate) fn renew(&mut self, key: &Key, tier: Tier) {
         if let Some(mut entry) = self.take(key) {
+            entry.tier = entry.tier.min(tier);
             if entry.order == Order::Lifo {
                 entry.ticket = None;
             }
@@ -221,7 +231,7 @@ mod tests {
 
     fn order_of(queue: &mut Queue) -> Vec<String> {
         let mut out = Vec::new();
-        for tier in [Tier::Urgent, Tier::List, Tier::Background] {
+        for tier in [Tier::Urgent, Tier::List, Tier::Background, Tier::Idle] {
             while let Some(entry) = queue.pop(tier) {
                 out.push(entry.key.unwrap().id);
             }
@@ -241,10 +251,27 @@ mod tests {
         put(&mut queue, Tier::List, Order::Fifo, "list");
         put(&mut queue, Tier::Urgent, Order::Lifo, "preview");
         // 又滑回 t1。
-        queue.renew(&key("t1"));
+        queue.renew(&key("t1"), Tier::List);
         assert_eq!(
             order_of(&mut queue),
             ["preview", "list", "t1", "t3", "t2", "d1", "d2"]
+        );
+    }
+
+    #[test]
+    fn a_guess_goes_last_until_someone_really_wants_it() {
+        let mut queue = Queue::default();
+        put(&mut queue, Tier::Idle, Order::Lifo, "guess");
+        put(&mut queue, Tier::Idle, Order::Lifo, "wanted");
+        put(&mut queue, Tier::Background, Order::Fifo, "download");
+        put(&mut queue, Tier::Urgent, Order::Lifo, "preview");
+        queue.renew(&key("wanted"), Tier::Urgent);
+        // 又来猜一次，不能把它拉回最后。
+        queue.renew(&key("wanted"), Tier::Idle);
+        assert!(queue.take_idle(&key("wanted")).is_none());
+        assert_eq!(
+            order_of(&mut queue),
+            ["wanted", "preview", "download", "guess"]
         );
     }
 

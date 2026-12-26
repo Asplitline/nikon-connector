@@ -61,7 +61,7 @@ export const setFavorite = (ids: readonly string[], favorite: boolean) =>
   changeMarks(ids, (mark) => (mark.favorite === favorite ? null : { ...mark, favorite }));
 
 /**
- * 记下现在的选用和弃用，返回把它们改回去的函数，给「撤销」用。
+ * 记下现在的选用和舍弃，返回把它们改回去的函数，给「撤销」用。
  * 只管这一项：这期间星级可能刚从相机读进来，跟着退回去会把相机里的也改掉。
  */
 export function rememberVerdicts(ids: readonly string[]): () => void {

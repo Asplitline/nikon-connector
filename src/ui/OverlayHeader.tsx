@@ -1,4 +1,5 @@
-import { type JSX, safeArea, Text, View } from "nsh";
+import { type JSX, safeArea, Text, View, type ViewRef } from "nsh";
+import { floatsOver, SYSTEM_GLASS } from "./edges";
 
 /** 标题最多放大到这个倍数，和系统的大标题差不多。 */
 const TITLE_SCALE = 1.3;
@@ -7,7 +8,9 @@ export const TITLE_FIT = { maxFontSizeMultiplier: TITLE_SCALE, adjustsFontSizeTo
 /** 标题下面那行最多放大到这个倍数，再大就比标题还大了。 */
 const DETAIL_SCALE = 2;
 /** 底色过了页头还要淡多远。 */
-const WASH_TAIL = 48;
+const WASH_TAIL = 16;
+/** 系统会虚化穿过去的照片，但很暗的照片还是会吃掉小字，补一层淡的；没有系统虚化的要垫实。 */
+const WASH = SYSTEM_GLASS ? "from-background/40 via-background/40" : "from-background via-background/90";
 
 interface Face {
   title: string;
@@ -27,15 +30,17 @@ export function OverlayHeader(props: {
   scrolled: boolean;
   /** 小一号的标题，给右边按钮多的时候用。 */
   compact?: boolean;
+  /** 从底下穿过的那个列表。 */
+  over?: ViewRef | null;
   /** 页头多高，含状态栏，内容要让出这么多。 */
   onHeight: (height: number) => void;
   /** 右边的按钮。 */
   actions: JSX.Element;
 }) {
   return (
-    <View class="absolute inset-x-0 top-0" style={{ pointerEvents: "box-none" }}>
+    <View class="absolute inset-x-0 top-0" style={{ pointerEvents: "box-none" }} ios={floatsOver(props.over, "top")}>
       <View
-        class={`absolute inset-x-0 top-0 bg-linear-to-b from-background via-background/90 via-60% to-background/0 transition-opacity duration-200 ${props.scrolled ? "opacity-100" : "opacity-0"}`}
+        class={`absolute inset-x-0 top-0 bg-linear-to-b via-85% to-background/0 transition-opacity duration-200 ${WASH} ${props.scrolled ? "opacity-100" : "opacity-0"}`}
         style={{ bottom: -WASH_TAIL, pointerEvents: "none" }}
       />
       <View

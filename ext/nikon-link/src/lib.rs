@@ -414,6 +414,22 @@ impl CameraSession {
         Ok(image_path(session.full_image(handle, key).await?))
     }
 
+    /// 提前备着 `fullImage` 要的画面，排在所有请求后面；取到一半又调 `fullImage` 时接着取完。
+    /// 返回的路径和 `fullImage` 一样，`cancelPrefetch` 停掉它时以 `CANCELLED` 失败。
+    pub async fn prefetch_full_image(
+        this: Instance<Self>,
+        handle: u32,
+        key: String,
+    ) -> Result<String, JsError> {
+        let session = session(&this);
+        Ok(image_path(session.prefetch_full_image(handle, key).await?))
+    }
+
+    /// 停掉这个文件的 `prefetchFullImage`；`fullImage` 也在等它的话不停。
+    pub fn cancel_prefetch(&mut self, handle: u32, key: String) {
+        self.session.cancel_prefetch(handle, key);
+    }
+
     /// 取 NEF 内嵌的全尺寸 JPEG 用来存相册，返回本机路径，和 `fullImage` 是同一个文件。
     /// 和 `download` 一起在后台排队，不耽误看图；`cancelDownload` 也能停掉它。`onProgress` 报已收到的字节数。
     pub async fn extract_jpeg(
@@ -595,7 +611,7 @@ impl MediaCache {
         Ok(on_cache(|cache| cache.usage()).await? as f64)
     }
 
-    /// 从最久没用的开始删，直到不超过 `max_bytes`，缩略图最后才删。
+    /// 从最久没用的开始删，直到不超过 `max_bytes`；全尺寸画面最先删，缩略图最后。
     /// 最近 2 分钟用过的不删，刚取回来的文件来得及存进相册或分享。
     pub async fn trim(max_bytes: f64) -> Result<(), JsError> {
         on_cache(move |cache| cache.trim(max_bytes as u64)).await

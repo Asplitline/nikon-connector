@@ -2,9 +2,12 @@ import { type Accessor, effect, signal } from "nsh";
 import { type CameraFile, MediaCache } from "nikon-link";
 import { cameraLink } from "../camera/connection";
 import { demoImage } from "../camera/demo";
-import { BUSY_PAUSE_MS, type ImageKind, linkCode, type PhotoImage } from "../camera/link";
+import { BUSY_PAUSE_MS, ignoreLinkFailure, type ImageKind, linkCode, type PhotoImage } from "../camera/link";
 import { trimCacheSoon } from "./cache";
 import { verifiedLink } from "./library";
+
+/** 在一张照片上停这么久，多半要放大看对焦。 */
+const LINGER_MS = 1000;
 
 type Want = () => Promise<void>;
 
@@ -107,4 +110,27 @@ export function photoImage(kind: ImageKind, file: () => CameraFile | null, ahead
     const image = cachedImage(kind, target);
     return { image, loading: image === null && cameraLink() !== null, failed: false };
   };
+}
+
+/**
+ * 停在 `file` 上一会儿就提前备好全尺寸画面，`file` 换了就不备了。
+ * 不进上面的队：它在原生那边排在最后，在这里占着位子会挡住真的要看的。
+ */
+export function prefetchFullImage(file: () => CameraFile | null): void {
+  effect(() => {
+    const target = file();
+    const link = verifiedLink();
+    if (!target || !link) return;
+    let asked = false;
+    const timer = setTimeout(() => {
+      if (cachedImage("fullImage", target)) return;
+      asked = true;
+      // 没备好不要紧，放大时会再要一次
+      link.prefetchFullImage(target.handle, target.key).then(trimCacheSoon, ignoreLinkFailure);
+    }, LINGER_MS);
+    return () => {
+      clearTimeout(timer);
+      if (asked) link.cancelPrefetch(target.handle, target.key);
+    };
+  });
 }

@@ -22,7 +22,7 @@ describe("筛选", () => {
     expect(names(filterPhotos(all, marks, "stars5", "any"))).toEqual(["C"]);
   });
 
-  test("未标记的是没打星、也没选用弃用的", () => {
+  test("未标记的是没打星、也没选用舍弃的", () => {
     expect(names(filterPhotos(all, marks, "unmarked", "any"))).toEqual(["A"]);
     expect(names(filterPhotos(all, marks, "picked", "any"))).toEqual(["D"]);
     expect(names(filterPhotos(all, marks, "rejected", "any"))).toEqual(["E"]);

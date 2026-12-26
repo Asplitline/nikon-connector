@@ -1,10 +1,8 @@
 import { effect, fontScale, linkedSignal } from "nsh";
+import saved from "../../assets/icons/circle-arrow-down-fill.svg";
 import heart from "../../assets/icons/heart-fill.svg";
 import imageOff from "../../assets/icons/image-off.svg";
-import saved from "../../assets/icons/smartphone-check-fill.svg";
 import star from "../../assets/icons/star-fill.svg";
-import reject from "../../assets/icons/thumbs-down-fill.svg";
-import pick from "../../assets/icons/thumbs-up-fill.svg";
 import video from "../../assets/icons/video.svg";
 import { openPage } from "../app/nav";
 import { displayFile, isVideo, type Photo } from "../domain/photo";
@@ -20,6 +18,7 @@ import { selected, startSelecting, toggleSelected } from "./browse";
 import { justPinched } from "./gridZoom";
 import { photoImage } from "./images";
 import { mark } from "./marks";
+import { PhotoPreview } from "./PhotoPreview";
 
 /** 从格子放大到看图页的那张图，两边用同一个名字。 */
 export const photoElement = (id: string) => `photo-${id}`;
@@ -41,10 +40,11 @@ export function PhotoCell(props: { photo: Photo; size: number }) {
     return () => cancelAnimationFrame(frame);
   });
 
+  const view = () => openPage({ page: "viewer", photoId: id() });
   const press = () => {
     if (justPinched()) return;
     if (!selecting()) {
-      openPage({ page: "viewer", photoId: id() });
+      view();
       return;
     }
     haptic.selection();
@@ -66,17 +66,26 @@ export function PhotoCell(props: { photo: Photo; size: number }) {
       fallback={isVideo(props.photo) ? video : imageOff}
       sharedElement={named() ? photoElement(id()) : undefined}
       chosen={selected()?.has(id())}
-      dimmed={mark(id()).verdict === "rejected"}
       onPress={press}
       onLongPress={ANDROID ? hold : undefined}
     >
       <Marks photo={props.photo} size={props.size} />
     </PhotoTile>
   );
-  return ANDROID ? tile : <HoldMenu sections={photoMenu(props.photo)} disabled={selecting()} trigger={tile} />;
+  return ANDROID ? (
+    tile
+  ) : (
+    <HoldMenu
+      sections={photoMenu(props.photo)}
+      disabled={selecting()}
+      trigger={tile}
+      preview={thumbnail().image ? <PhotoPreview photo={props.photo} /> : undefined}
+      onPreviewPress={view}
+    />
+  );
 }
 
-/** 底边的标记，内容都由格子的读屏名字念出来，格子小时少放几个也不丢信息。 */
+/** 底边的标记。选用和舍弃只用来筛选，不画在格子上。内容都由格子的读屏名字念出来，格子小时少放几个也不丢信息。 */
 function Marks(props: { photo: Photo; size: number }) {
   const state = () => mark(props.photo.id);
   const icon = () => badgeIcon(props.size);
@@ -84,32 +93,24 @@ function Marks(props: { photo: Photo; size: number }) {
     fitBadges(
       props.size,
       {
-        judged: state().verdict !== null,
         rated: state().rating > 0,
         video: isVideo(props.photo),
         saved: savedPhotoIds().has(props.photo.id),
         favorite: state().favorite,
-        selecting: selected() !== null,
+        // iOS 只有选中的才画勾，没选的照片上什么都不多
+        checkable: ANDROID ? selected() !== null : selected()?.has(props.photo.id) === true,
       },
       Math.min(fontScale(), TIGHT_TEXT),
     );
-  const any = () => state().verdict !== null || Object.values(fits()).some(Boolean);
+  const any = () => Object.values(fits()).some(Boolean);
   return (
     <If when={any()}>
       <TileMarks
         size={props.size}
         start={
-          <>
-            <If when={state().verdict === "picked"}>
-              <TileMark icon={pick} size={icon()} color="stage-success" />
-            </If>
-            <If when={state().verdict === "rejected"}>
-              <TileMark icon={reject} size={icon()} color="stage-destructive" />
-            </If>
-            <If when={fits().rating}>
-              <TileMark icon={star} size={icon()} color="stage-primary" text={String(state().rating)} />
-            </If>
-          </>
+          <If when={fits().rating}>
+            <TileMark icon={star} size={icon()} color="stage-primary" text={String(state().rating)} />
+          </If>
         }
         end={
           <>
@@ -117,7 +118,7 @@ function Marks(props: { photo: Photo; size: number }) {
               <TileMark icon={heart} size={icon()} />
             </If>
             <If when={fits().saved}>
-              <TileMark icon={saved} size={icon()} />
+              <TileMark icon={saved} size={icon()} color="stage-muted" />
             </If>
             <If when={fits().video}>
               <TileMark icon={video} size={icon()} />

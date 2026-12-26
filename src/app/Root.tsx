@@ -5,6 +5,7 @@ import { BackHandler, TabBar } from "nsh/mobile";
 import { CameraScreen } from "../camera/CameraScreen";
 import { connection, type LinkFailure } from "../camera/connection";
 import { isDemo } from "../camera/demo";
+import { SettingsScreen } from "../camera/SettingsScreen";
 import { storageFull } from "../lib/persist";
 import { selected } from "../library/browse";
 import { LibraryScreen } from "../library/LibraryScreen";
@@ -42,6 +43,8 @@ function page(route: Route): JSX.Element {
       return <StatsScreen />;
     case "remote":
       return <RemoteScreen onBack={back} />;
+    case "settings":
+      return <SettingsScreen />;
     case "viewer":
       return (
         <ViewerScreen photoId={route.photoId} from={route.from} showsInfo={route.showsInfo === true} onBack={back} />
@@ -66,10 +69,13 @@ function announceConnection(): void {
   });
 }
 
+/** 当前标签里打开了下一级页面，标签栏已经让开。 */
+const onSubpage = () => stacks[currentTab()].routes().length > 1;
+
 /** Android 的习惯：在别的标签按返回，先回到第一个标签，再按才离开应用。 */
 function returnToFirstTab(): void {
   effect(() => {
-    if (currentTab() === TABS[0] || stacks[currentTab()].routes().length > 1) return;
+    if (currentTab() === TABS[0] || onSubpage()) return;
     BackHandler.on("press", () => {
       openTab(TABS[0]);
       return true;
@@ -104,7 +110,7 @@ export function Root() {
     const top = topRoute().page;
     if (top === "viewer") return aboveSafeArea(viewerBarHeight());
     if (top === "remote") return isWide() ? 0 : REMOTE_CONTROLS;
-    if (top === "stats") return 0;
+    if (top === "stats" || top === "settings") return 0;
     if (selecting()) return SELECTION_BAR;
     // iOS 照片页的筛选条在标签栏上面，标签栏收起来时它落到最底下
     if (!ANDROID && top === "library" && photos().length > 0) return aboveSafeArea(filterBarBottom() + filterBarLift() + FILTER_BAR);
@@ -125,8 +131,8 @@ export function Root() {
       <TabBar
         testID="tab-bar"
         class={`absolute inset-x-0 bottom-0 ios:transition ios:duration-320 ios:ease-out ${collapsed() ? "translate-y-24 opacity-0" : "translate-y-0 opacity-100"} ${currentTab() === "photos" ? "android:bg-background" : "android:bg-grouped"}`}
-        // `hidden` 只是看不见，多选时还会挡住下面操作条的点击
-        style={{ pointerEvents: collapsed() || selecting() ? "none" : "auto" }}
+        // 标签栏藏起来只是看不见，它占的那块还会挡住点击：多选时的操作条、看图页的选用和舍弃、遥控页的快门
+        style={{ pointerEvents: collapsed() || selecting() || onSubpage() ? "none" : "auto" }}
         accessibilityElementsHidden={collapsed()}
         items={TABS.map((tab) => ({
           title: t(`tabs.${tab}`),

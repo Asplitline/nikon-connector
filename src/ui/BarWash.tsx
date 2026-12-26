@@ -1,13 +1,13 @@
 import { safeArea, View } from "nsh";
 import { ANDROID } from "../theme";
-import { FADE } from "./edges";
+import { FADE, SYSTEM_GLASS } from "./edges";
 
-/** iOS 的玻璃标签栏底下是照片时，垫一层往上淡出的页面底色，不然当前标签的字会和照片混在一起。放在照片上面。 */
+/** iOS 的玻璃标签栏底下是照片时，垫一层往上淡出的页面底色，不然当前标签的字会和照片混在一起。系统会虚化照片的，淡淡一层就够。放在照片上面。 */
 export function BarWash(props: { height: number }) {
   return (
     <If when={!ANDROID}>
       <View
-        class="absolute inset-x-0 bottom-0 bg-linear-to-t from-background via-background to-background/0"
+        class={`absolute inset-x-0 bottom-0 bg-linear-to-t to-background/0 ${SYSTEM_GLASS ? "from-background/60 via-background/50" : "from-background via-background"}`}
         style={{ height: props.height, pointerEvents: "none" }}
       />
     </If>

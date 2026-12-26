@@ -13,9 +13,9 @@ use crate::{
     error::Failure,
 };
 
-const MIN_CHUNK: u32 = 256 * 1024;
+pub(crate) const MIN_CHUNK: u32 = 256 * 1024;
 const MAX_CHUNK: u32 = 4 * 1024 * 1024;
-const FIRST_CHUNK: u32 = 1024 * 1024;
+pub(crate) const FIRST_CHUNK: u32 = 1024 * 1024;
 /// 每块花这么久，插队的任务最多等一块。
 const CHUNK_TIME: Duration = Duration::from_millis(250);
 
@@ -57,8 +57,14 @@ impl Transfer {
         })
     }
 
-    /// 取文件里从 `offset` 起的 `length` 字节写到 `to`，前面先写上 `head`。
-    fn part(handle: u32, head: &[u8], offset: u64, length: u64, to: &Path) -> io::Result<Self> {
+    /// 取文件里从 `offset` 起的 `length` 字节写到 `to`，前面先写上 `head`；第一块要 `chunk` 字节。
+    fn part(
+        handle: u32,
+        head: &[u8],
+        (offset, length): (u64, u64),
+        chunk: u32,
+        to: &Path,
+    ) -> io::Result<Self> {
         let mut file = File::create(to)?;
         file.write_all(head)?;
         Ok(Self {
@@ -66,7 +72,7 @@ impl Transfer {
             offset,
             length,
             received: 0,
-            chunk: FIRST_CHUNK,
+            chunk,
             file,
         })
     }
@@ -180,13 +186,13 @@ impl Extract {
     pub(crate) fn new(
         handle: u32,
         head: &[u8],
-        offset: u64,
-        length: u64,
+        range: (u64, u64),
+        chunk: u32,
         to: PathBuf,
     ) -> io::Result<Self> {
         let scratch = Scratch::beside(&to)?;
         Ok(Self {
-            transfer: Transfer::part(handle, head, offset, length, scratch.path())?,
+            transfer: Transfer::part(handle, head, range, chunk, scratch.path())?,
             scratch,
             to,
         })

@@ -123,13 +123,13 @@ impl Cache {
         Ok(self.files()?.iter().map(|file| file.bytes).sum())
     }
 
-    /// 从最久没用的删起，直到不超过 `max` 字节；缩略图最后才删，最近用过的不删。
+    /// 按 `Keep` 的先后、从最久没用的删起，直到不超过 `max` 字节；最近用过的不删。
     pub(crate) fn trim(&self, max: u64) -> io::Result<()> {
         let mut files = self.files()?;
         let mut total: u64 = files.iter().map(|file| file.bytes).sum();
         let recent = SystemTime::now() - IN_USE;
         files.retain(|file| file.used < recent);
-        files.sort_by_key(|file| (file.thumb, file.used));
+        files.sort_by_key(|file| (file.keep, file.used));
         for file in files {
             if total <= max {
                 break;
@@ -153,7 +153,7 @@ impl Cache {
             return Ok(());
         }
         let mut files = Vec::new();
-        collect(&self.originals_of(key), false, &mut files)?;
+        collect(&self.originals_of(key), Keep::Normal, &mut files)?;
         for file in files {
             remove(&file.path)?;
         }
@@ -177,18 +177,33 @@ impl Cache {
 
     fn files(&self) -> io::Result<Vec<File>> {
         let mut files = Vec::new();
-        for name in [THUMBS, PREVIEWS, FULL, ORIGINALS] {
-            collect(&self.root.join(name), name == THUMBS, &mut files)?;
+        for (name, keep) in [
+            (THUMBS, Keep::Longest),
+            (PREVIEWS, Keep::Normal),
+            (FULL, Keep::Least),
+            (ORIGINALS, Keep::Normal),
+        ] {
+            collect(&self.root.join(name), keep, &mut files)?;
         }
         Ok(files)
     }
+}
+
+/// 空间不够时谁先删，前面的先。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Keep {
+    /// 全尺寸画面：停下来看过就有，又大，不能把离线要看的预览图挤掉。
+    Least,
+    Normal,
+    /// 缩略图：很小，没了整个网格都是空的。
+    Longest,
 }
 
 struct File {
     path: PathBuf,
     bytes: u64,
     used: SystemTime,
-    thumb: bool,
+    keep: Keep,
 }
 
 /// 扫描期间文件可能被别的线程改名或删掉，不算错。
@@ -200,7 +215,7 @@ fn gone_is_none<T>(result: io::Result<T>) -> io::Result<Option<T>> {
     }
 }
 
-fn collect(dir: &Path, thumb: bool, files: &mut Vec<File>) -> io::Result<()> {
+fn collect(dir: &Path, keep: Keep, files: &mut Vec<File>) -> io::Result<()> {
     let Some(entries) = gone_is_none(fs::read_dir(dir))? else {
         return Ok(());
     };
@@ -210,13 +225,13 @@ fn collect(dir: &Path, thumb: bool, files: &mut Vec<File>) -> io::Result<()> {
             continue;
         };
         if meta.is_dir() {
-            collect(&entry.path(), thumb, files)?;
+            collect(&entry.path(), keep, files)?;
         } else {
             files.push(File {
                 path: entry.path(),
                 bytes: meta.len(),
                 used: meta.modified()?,
-                thumb,
+                keep,
             });
         }
     }
@@ -319,24 +334,24 @@ mod tests {
     }
 
     #[test]
-    fn trim_drops_the_longest_unused_and_thumbs_last() {
+    fn trim_drops_full_images_first_and_thumbs_last() {
         let dir = TempDir::new();
         let cache = Cache::new(dir.path().to_owned());
         let thumb = put(cache.thumb_path("a"), 100, 30 * DAY);
         let old = put(cache.original_path("a", "DSC_1.NEF"), 100, 9 * DAY);
-        let newer = put(cache.full_path("a", 100, PhotoFormat::Jpeg), 100, 3 * DAY);
+        let full = put(cache.full_path("a", 100, PhotoFormat::Jpeg), 100, 3 * DAY);
         let preview = put(cache.preview_path("a"), 100, 5 * DAY);
         let fresh = put(cache.preview_path("b"), 100, 0);
         assert_eq!(cache.usage().unwrap(), 500);
 
         cache.trim(350).unwrap();
-        assert!(!old.exists() && !preview.exists());
+        assert!(!full.exists() && !old.exists());
         assert!(!old.parent().unwrap().exists(), "空目录也要删");
-        assert!(newer.exists() && thumb.exists() && fresh.exists());
+        assert!(preview.exists() && thumb.exists() && fresh.exists());
 
         // 只剩缩略图和刚写的：缩略图可以删，刚写的不行。
         cache.trim(0).unwrap();
-        assert!(!newer.exists() && !thumb.exists() && fresh.exists());
+        assert!(!preview.exists() && !thumb.exists() && fresh.exists());
     }
 
     #[test]

@@ -9,7 +9,8 @@ export type Route =
   /** `from`：从哪张小图点开的。不给就是照片网格，翻到哪张就缩回哪一格。 */
   | { page: "viewer"; photoId: string; from?: string; showsInfo?: boolean }
   | { page: "stats" }
-  | { page: "remote" };
+  | { page: "remote" }
+  | { page: "settings" };
 
 export const TABS = ["photos", "transfers", "camera"] as const;
 export type Tab = (typeof TABS)[number];

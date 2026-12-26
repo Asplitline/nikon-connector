@@ -1,5 +1,6 @@
 import { Image, type ImageAsset, type JSX, View } from "nsh";
 import check from "../../assets/icons/check.svg";
+import { ANDROID } from "../theme";
 import { MOTION } from "../theme/motion";
 import { Icon } from "./Icon";
 import { FOCUS, imageRipple } from "./press";
@@ -21,8 +22,6 @@ export function PhotoTile(props: {
   sharedElement?: string;
   /** 多选时选没选中；不在多选就不给。 */
   chosen?: boolean;
-  /** 淡下去，比如弃用的。 */
-  dimmed?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   /** 角标，各自带位置。 */
@@ -56,7 +55,7 @@ export function PhotoTile(props: {
         sharedElement={props.sharedElement}
         accessible={false}
         fadeDuration={MOTION.base}
-        class={`absolute inset-0 object-cover transition duration-200 ${props.chosen ? `${CHOSEN_SCALE} rounded-lg` : ""} ${props.dimmed ? "opacity-45" : ""}`}
+        class={`absolute inset-0 object-cover transition duration-200 ${props.chosen ? `${CHOSEN_SCALE} rounded-lg` : ""}`}
       />
       <View
         accessibilityElementsHidden
@@ -71,11 +70,15 @@ export function PhotoTile(props: {
   );
 }
 
+/** 选中的勾。Android 没选的也画一个空圈；iOS 不画，照片上不多盖东西。 */
 function SelectionMark(props: { shown: boolean; chosen: boolean }) {
+  const shown = () => (ANDROID ? props.shown : props.chosen);
+  // iOS 取消时整个淡出，中途不变成空圈
+  const filled = () => !ANDROID || props.chosen;
   return (
     <View
       style={{ pointerEvents: "none" }}
-      class={`absolute bottom-1.5 end-1.5 size-6 items-center justify-center rounded-full border-2 transition duration-200 ${props.shown ? "opacity-100" : "opacity-0"} ${props.chosen ? "border-brand bg-brand" : "border-stage-foreground bg-stage-scrim"}`}
+      class={`absolute bottom-1.5 end-1.5 size-6 items-center justify-center rounded-full border-2 transition duration-200 ${shown() ? "opacity-100" : "opacity-0"} ${filled() ? "border-brand bg-brand" : "border-stage-foreground bg-stage-scrim"}`}
     >
       <View class={`transition duration-200 ${props.chosen ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}>
         <Icon src={check} size={16} color="brand-foreground" />

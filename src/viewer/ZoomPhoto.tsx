@@ -1,4 +1,5 @@
 import {
+  type AnimatedValue,
   batch,
   cleanup,
   computed,
@@ -20,9 +21,11 @@ import { t } from "nsh/i18n";
 import { type FocusArea, FullView } from "nikon-link";
 import imageOff from "../../assets/icons/image-off.svg";
 import video from "../../assets/icons/video.svg";
+import { inCurrentTab } from "../app/nav";
 import { cameraLink } from "../camera/connection";
 import { displayFile, isRawVideo, isVideo, type Photo } from "../domain/photo";
-import { photoImage } from "../library/images";
+import { photoImage, prefetchFullImage } from "../library/images";
+import { photoShape } from "../library/photoShape";
 import { followShootingInfo } from "../library/shootingInfo";
 import { settings } from "../settings";
 import { ANDROID } from "../theme";
@@ -30,6 +33,7 @@ import { MOTION } from "../theme/motion";
 import { FocusBox } from "../ui/FocusBox";
 import { STAGE_EDGE } from "../ui/StageBar";
 import { StageNote, StageSpinner } from "../ui/StageNote";
+import { infoTakesHalf, liftedNote, liftedStyle } from "./infoPull";
 
 /** 两下之间隔多久还算双击。 */
 const DOUBLE_TAP_MS = 250;
@@ -37,7 +41,8 @@ const DOUBLE_TAP_MS = 250;
 const NEEDS_FULL = 1.5;
 /** 不知道原图多大时，双击放大到几倍。 */
 const DEFAULT_ZOOM = 4;
-const CAMERA_RATIO = 3 / 2;
+/** 照片上的说明离屏幕底边多远，在操作面板上面。 */
+const NOTE_BOTTOM = 208;
 /** 等了这么久还没清楚，才说正在读。 */
 const SLOW_MS = 400;
 
@@ -85,6 +90,8 @@ export function ZoomPhoto(props: {
   sharedElement?: string;
   /** 离正在看的不超过一张，值得先取预览图。 */
   near: boolean;
+  /** 给参数面板让出下半屏时往上挪了多远，往上是负数。 */
+  lift: AnimatedValue;
   /** 正在看的这张放大了，或者缩回来了。翻到别的照片时不报：那张总是没放大的。 */
   onZoom: (zoomed: boolean) => void;
   onTap: () => void;
@@ -120,6 +127,9 @@ export function ZoomPhoto(props: {
     () => !props.current,
   );
   const full = photoImage("fullImage", () => (wantsFull() && !isVideo(props.photo) ? file() : null));
+  // 切到别的标签时这一页还在，不能接着占相机
+  const inTab = inCurrentTab();
+  prefetchFullImage(() => (props.current && inTab() && !isVideo(props.photo) ? file() : null));
   /** 正在看的这张，全尺寸画面存在哪个文件；演示照片没有文件。 */
   const fullPath = () => {
     const { image } = full();
@@ -131,16 +141,7 @@ export function ZoomPhoto(props: {
     return null;
   });
 
-  // 相机报的宽高不分横竖，以真正读出来的图为准
-  const shape = signal<{ key: string; ratio: number } | null>(null);
-  const learnShape = ({ size }: { size: { width: number; height: number } }) =>
-    shape.set({ key: file().key, ratio: size.width / size.height });
-  const ratio = () => {
-    const known = shape();
-    if (known?.key === file().key) return known.ratio;
-    const { width, height } = file();
-    return width > 0 && height > 0 ? width / height : CAMERA_RATIO;
-  };
+  const { ratio, learn: learnShape } = photoShape(file);
   const fitted = () => {
     const width = Math.min(props.width, props.height * ratio());
     return { width, height: width / ratio() };
@@ -215,53 +216,58 @@ export function ZoomPhoto(props: {
       onPress={() => props.onTap()}
       style={{ width: props.width, height: props.height }}
     >
-      <Scroll
-        ref={scroll}
-        class="flex-1"
-        minimumZoomScale={1}
-        maximumZoomScale={Math.max(DEFAULT_ZOOM, actualSize())}
-        centerContent
-        // iOS：没放大时也回弹的话，竖幅照片会自己跟着手指走，下滑关不掉这一页
-        bounces={ANDROID || enlarged()}
-        scrollbar={false}
-        onScroll={zoomed}
-      >
-        <View onPress={tap} accessible={false} focusable={false} style={fitted()}>
-          <Image
-            src={thumbnail().image ?? undefined}
-            sharedElement={props.sharedElement}
-            accessible={false}
-            onLoad={learnShape}
-            class="absolute inset-0 object-contain"
-          />
-          <If when={preview().image}>
-            {(image) => (
-              <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
-            )}
-          </If>
-          <If when={full().image}>
-            {(image) => (
-              <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
-            )}
-          </If>
-          {/* 图片控件最多解到屏幕那么宽，要看清每个像素得靠它 */}
-          <If when={fullPath()}>
-            {(path) => (
-              <FullView
-                path={path()}
-                width={fitted().width}
-                zoom={scale()}
-                visible={visible()}
-                onSettle={() => drawn.set(path())}
-              />
-            )}
-          </If>
-          <If when={focus()?.focus}>{(area) => <FocusBox area={area()} zoom={scale()} />}</If>
-        </View>
-      </Scroll>
+      <View class="flex-1" style={infoTakesHalf() ? liftedStyle(props.lift, fitted().height) : undefined}>
+        <Scroll
+          ref={scroll}
+          class="flex-1"
+          minimumZoomScale={1}
+          maximumZoomScale={Math.max(DEFAULT_ZOOM, actualSize())}
+          centerContent
+          // iOS：没放大时也回弹的话，竖幅照片会自己跟着手指走，下滑关不掉这一页
+          bounces={ANDROID || enlarged()}
+          scrollbar={false}
+          onScroll={zoomed}
+        >
+          <View onPress={tap} accessible={false} focusable={false} style={fitted()}>
+            <Image
+              src={thumbnail().image ?? undefined}
+              sharedElement={props.sharedElement}
+              accessible={false}
+              onLoad={learnShape}
+              class="absolute inset-0 object-contain"
+            />
+            <If when={preview().image}>
+              {(image) => (
+                <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
+              )}
+            </If>
+            <If when={full().image}>
+              {(image) => (
+                <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
+              )}
+            </If>
+            {/* 图片控件最多解到屏幕那么宽，要看清每个像素得靠它 */}
+            <If when={fullPath()}>
+              {(path) => (
+                <FullView
+                  path={path()}
+                  width={fitted().width}
+                  zoom={scale()}
+                  visible={visible()}
+                  onSettle={() => drawn.set(path())}
+                />
+              )}
+            </If>
+            <If when={focus()?.focus}>{(area) => <FocusBox area={area()} zoom={scale()} />}</If>
+          </View>
+        </Scroll>
+      </View>
       <If when={notice()}>
         {(what) => (
-          <View class="absolute inset-x-0 bottom-52 items-center px-8" style={{ pointerEvents: "none" }}>
+          <View
+            class="absolute inset-x-0 items-center px-8"
+            style={{ bottom: NOTE_BOTTOM, pointerEvents: "none", ...(infoTakesHalf() ? liftedNote(props.lift, NOTE_BOTTOM) : {}) }}
+          >
             <StageNote icon={what().icon} text={what().text} />
           </View>
         )}

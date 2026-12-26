@@ -1,9 +1,8 @@
-import { type JSX, platform, Text, token, View, type ViewStyle } from "nsh";
+import { type JSX, Text, token, View, type ViewStyle } from "nsh";
 import { ANDROID, TIGHT_TEXT } from "../theme";
-import { hairline } from "./edges";
+import { hairline, SYSTEM_GLASS } from "./edges";
 
-// iOS 26 起是系统玻璃；更早的系统退回模糊，底色要实一些字才看得清
-const NATIVE_GLASS = platform.os === "ios" && Number.parseFloat(platform.version) >= 26;
+// 没有系统玻璃时退回模糊，底色要实一些字才看得清
 const GLASS: ViewStyle = { glassEffect: "regular interactive", backdropFilter: "blur(24px) saturate(180%)" };
 
 /**
@@ -20,7 +19,7 @@ export function Floating(props: {
 }) {
   const surface = () => {
     if (ANDROID) return props.stage ? "bg-stage-control" : "bg-floating shadow-md";
-    if (NATIVE_GLASS) return "";
+    if (SYSTEM_GLASS) return "";
     return props.stage ? "bg-stage-control" : "bg-popover/85 shadow-md";
   };
   const corners = () =>

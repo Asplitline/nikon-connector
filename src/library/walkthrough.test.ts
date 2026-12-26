@@ -31,7 +31,7 @@ test("android: 点了「选用」，出来一键存的按钮，刚点的那颗�
   await app.longPress("label:/照片 DSC_0427/");
   await app.press("role:toolbar >> label:选用");
   await app.press("label:选用");
-  await app.waitFor("text:全部存到手机");
+  await app.waitFor("text:全部保存");
   await app.waitFor("role:toolbar", { state: "gone" });
   expect(place(app, "label:选用").y).toBe(before);
 });
@@ -60,8 +60,8 @@ for (const platform of ["ios", "android"] as const) {
   test(`${platform}: 看图时的提示紧挨着操作面板`, async () => {
     const app = await openDemo(platform, { safeArea: { top: 59, bottom: 34 } });
     await app.press("label:/照片 DSC_0429/");
-    await app.press("label:存到手机");
-    const message = "演示照片不能存到手机，也不能分享。";
+    await app.press("label:舍弃");
+    const message = "舍弃只是打标，不会删除卡上的照片。";
     await app.waitFor(`text:${message}`);
     const toast = place(app, `label:${message}`);
     // 星在面板里最上面一排，离面板边 8；提示离面板 12
@@ -125,13 +125,13 @@ test("android: 没传成的都再试也没用时，可以一起移除；还有�
   const hopeless = await openTransfers([failed("A", "UNSUPPORTED"), failed("B", "UNSUPPORTED")]);
   hopeless.onDialog(({ buttons }) => buttons.find((button) => button === "移除") ?? null);
   await hopeless.press("text:全部移除");
-  await hopeless.waitFor("text:还没有存过照片");
+  await hopeless.waitFor("text:还没有保存过照片");
 });
 
 /** 一键存的按钮，两端的位置和写法不同。 */
 const KEEPERS = {
-  ios: { save: "label:/^存 \\d+ 张$/", queued: "label:已排队", saved: "label:已存", partly: "label:能存的已存好" },
-  android: { save: "text:全部存到手机", queued: "text:已加入传输", saved: "text:已存到手机", partly: "text:能存的已存好" },
+  ios: { save: "label:/^保存 \\d+ 张$/", queued: "label:已排队", saved: "label:已保存", partly: "label:能保存的都已保存" },
+  android: { save: "text:全部保存", queued: "text:已加入传输", saved: "text:已保存", partly: "text:能保存的都已保存" },
 };
 
 for (const platform of ["ios", "android"] as const) {
@@ -170,10 +170,10 @@ for (const platform of ["ios", "android"] as const) {
     }
   });
 
-  test(`${platform}: 没筛、筛弃用时没有一键存；多选时点不了`, async () => {
+  test(`${platform}: 没筛、筛舍弃时没有一键存；多选时点不了`, async () => {
     const app = await open("./saveKeepers.fixture.tsx", { platform, ...SCREEN });
     await app.waitFor(save);
-    await app.press("text:看弃用");
+    await app.press("text:看舍弃");
     await app.waitFor(save, { state: "gone" });
     await app.press("text:看选用");
     await app.press("text:开始多选");
@@ -185,6 +185,15 @@ for (const platform of ["ios", "android"] as const) {
     await app.waitFor(save);
   });
 }
+
+test("ios: 有一键存的按钮时，条上只留名字，张数让给标题；读屏照样念", async () => {
+  const app = await open("./saveKeepers.fixture.tsx", { platform: "ios", ...SCREEN });
+  await app.waitFor("text:保存");
+  expect(app.shows("label:/^选用, 2$/")).toBe(true);
+  expect(app.shows("text:2")).toBe(false);
+  await app.press("text:看全部");
+  await app.waitFor("text:2");
+});
 
 test("ios: 英文、字号调大、屏幕窄，筛选条和一键存也都在屏幕里，不叠在一起", async () => {
   const width = 375;
@@ -210,20 +219,20 @@ test("ios: 照片接着排不插日期行；滚下去页头写最上面那张是
   await app.waitFor("label:显示标签栏", { state: "gone" });
 });
 
-test("ios: 筛选一直在底下，每项写着几张；点一下就筛，标题换成筛的是什么，没筛时写最上面那天有几张", async () => {
+test("ios: 筛选一直在底下，每项写着几张；点一下就筛，标题换成筛的是什么，没筛时写最上面那天，下面是那天有几张", async () => {
   const app = await openDemo("ios");
-  expect(app.shows("text:12月20日 5 张")).toBe(true);
-  expect(app.shows("text:演示照片 · 共 18 张")).toBe(true);
+  expect(app.shows("text:12月20日")).toBe(true);
+  expect(app.shows("text:5 张 · 演示照片")).toBe(true);
   await app.press("text:选择");
   await app.press("label:/照片 DSC_0427/");
   await app.press("role:toolbar >> label:选用");
   await app.press("label:/^选用, 1$/");
   await app.waitFor("text:/^1 张/");
-  expect(app.shows("text:12月20日 5 张")).toBe(false);
+  expect(app.shows("text:12月20日")).toBe(false);
   expect(app.shows("label:/照片 DSC_0429/")).toBe(false);
   await app.press("label:/^全部, /");
   await app.waitFor("label:/照片 DSC_0429/");
-  expect(app.shows("text:12月20日 5 张")).toBe(true);
+  expect(app.shows("text:12月20日")).toBe(true);
 });
 
 /** 一行摆得下几张。 */

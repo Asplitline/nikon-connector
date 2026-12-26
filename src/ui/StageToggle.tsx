@@ -5,11 +5,11 @@ import { Icon } from "./Icon";
 import { PRESS, stageRipple } from "./press";
 
 const ON = {
-  success: { box: "bg-stage-success/20", ink: "stage-success" },
-  destructive: { box: "bg-stage-destructive/20", ink: "stage-destructive" },
+  picked: { box: "bg-stage-foreground/25", ink: "stage-foreground" },
+  rejected: { box: "bg-stage-destructive/20", ink: "stage-destructive" },
 } as const;
 
-/** 黑底上的开关按钮，几个平分一行。平时只有字，打开了才带图标、换颜色，一眼看出是哪个状态。 */
+/** 黑底上的开关按钮，几个平分一行。平时只有字，打开了才带图标、换底色，一眼看出是哪个状态。 */
 export function StageToggle(props: {
   on: boolean;
   tone: keyof typeof ON;

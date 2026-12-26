@@ -6,10 +6,11 @@ import { Window } from "nsh/desktop";
 import save from "./assets/icons/arrow-down-to-line.svg";
 import camera from "./assets/icons/camera.svg";
 import check from "./assets/icons/check.svg";
+import saved from "./assets/icons/circle-arrow-down-fill.svg";
 import heart from "./assets/icons/heart-fill.svg";
 import imageOff from "./assets/icons/image-off.svg";
 import info from "./assets/icons/info.svg";
-import saved from "./assets/icons/smartphone-check-fill.svg";
+import gear from "./assets/icons/settings.svg";
 import star from "./assets/icons/star-fill.svg";
 import reject from "./assets/icons/thumbs-down-fill.svg";
 import pick from "./assets/icons/thumbs-up-fill.svg";
@@ -35,7 +36,7 @@ import { FocusBox } from "./src/ui/FocusBox";
 import { HoldMenu } from "./src/ui/HoldMenu";
 import { IconButton } from "./src/ui/IconButton";
 import { moreIcon, shareIcon } from "./src/ui/icons";
-import { Card, Group, GroupCell, GroupTitle, Row } from "./src/ui/List";
+import { Card, Group, GroupCell, GroupTitle, MenuRow, Row } from "./src/ui/List";
 import { MediaRow } from "./src/ui/MediaRow";
 import type { MenuSection } from "./src/ui/menu";
 import { MenuIconButton } from "./src/ui/MenuIconButton";
@@ -130,9 +131,9 @@ function Buttons() {
       <Samples title="FloatingButton">
         <FloatingButton label="普通" onPress={noop} />
         <FloatingButton label="不能用" disabled onPress={noop} />
-        <FloatingButton size="lg" brand label="存 17 张" longest={["存 1,234 张"]} onPress={noop} />
-        <FloatingButton size="lg" brand icon={saved} label="17" onPress={noop} />
-        <FloatingButton size="lg" brand label="已存" longest={["存 17 张"]} disabled onPress={noop} />
+        <FloatingButton size="lg" brand label="保存" longest={["已保存"]} onPress={noop} />
+        <FloatingButton size="lg" brand icon={saved} label="" accessibilityLabel="只有图标" onPress={noop} />
+        <FloatingButton size="lg" brand label="已保存" longest={["已排队"]} disabled onPress={noop} />
       </Samples>
       <Samples title="FloatingSegments">
         <FloatingBars />
@@ -142,6 +143,14 @@ function Buttons() {
       </Samples>
       <Samples title="PageTitle（只有 iOS 画）">
         <PageTitle title="没有按钮的标题" />
+        <PageTitle
+          title="右边有按钮的标题"
+          actions={
+            <Floating>
+              <IconButton icon={gear} label="设置" onPress={noop} />
+            </Floating>
+          }
+        />
       </Samples>
     </>
   );
@@ -157,15 +166,15 @@ function FloatingBars() {
   const value = signal<string | null>("all");
   return (
     <View class="w-full gap-3">
-      <Each of={[false, true]}>
-        {(stacked) => (
+      <Each of={[true, false]}>
+        {(counts) => (
           <View class="flex-row">
-            <FloatingSegments label="筛选" options={COUNTED} value={value()} stacked={stacked()} onChange={value.set} />
+            <FloatingSegments label="筛选" options={COUNTED} value={value()} counts={counts()} onChange={value.set} />
           </View>
         )}
       </Each>
       <View class="flex-row">
-        <FloatingSegments label="都没选中" options={COUNTED} value={null} onChange={noop} />
+        <FloatingSegments label="都没选中，小字" options={COUNTED} value={null} small onChange={noop} />
       </View>
     </View>
   );
@@ -233,6 +242,11 @@ function Choices() {
         <Row title="只显示" value="87%" />
         <Row title="值很长、一行放不下时换到下面" value="NIKKOR Z 180-600mm f/5.6-6.3 VR" />
         <Row icon={camera} title="进下一页" detail="第二行说现状或后果" chevron onPress={noop} />
+        <MenuRow
+          title="点开菜单选一项"
+          value={two()}
+          sections={[{ single: true, options: (["wifi", "usb"] as const).map((label) => ({ label, checked: two() === label, onSelect: () => two.set(label) })) }]}
+        />
         <Row title="单选，选中" checked onPress={noop} />
         <Row title="单选，没选中" checked={false} onPress={noop} />
         <Row title="开着" trailing={<Switch checked={on()} label="开着" onChange={(next) => on.set(next)} />} />
@@ -391,26 +405,18 @@ function Photos() {
       <PhotoTile {...tile} label="全部角标" image={leopard} loading={false}>
         <TileMarks
           size={TILE}
-          start={
-            <>
-              <TileMark icon={pick} size={13} color="stage-success" />
-              <TileMark icon={star} size={13} color="stage-primary" text="5" />
-            </>
-          }
+          start={<TileMark icon={star} size={15} color="stage-primary" text="5" />}
           end={
             <>
-              <TileMark icon={heart} size={13} />
-              <TileMark icon={saved} size={13} />
+              <TileMark icon={heart} size={15} />
+              <TileMark icon={saved} size={15} color="stage-muted" />
             </>
           }
         />
       </PhotoTile>
-      <PhotoTile {...tile} label="弃用的" image={bear} loading={false} dimmed>
-        <TileMarks size={TILE} start={<TileMark icon={reject} size={13} color="stage-destructive" />} />
-      </PhotoTile>
       <PhotoTile {...tile} label="多选，没选中" image={fjord} loading={false} chosen={false} />
       <PhotoTile {...tile} label="多选，选中，有角标" image={fjord} loading={false} chosen>
-        <TileMarks size={TILE} start={<TileMark icon={star} size={13} color="stage-primary" text="5" />} />
+        <TileMarks size={TILE} start={<TileMark icon={star} size={15} color="stage-primary" text="5" />} />
       </PhotoTile>
       <HoldMenu sections={MENU} trigger={<PhotoTile {...tile} label="长按出菜单" image={bear} loading={false} />} />
     </Samples>
@@ -570,9 +576,9 @@ function Stage() {
             <IconButton stage size="rating" icon={star} color="stage-muted" label="没亮的星" onPress={noop} />
           </View>
           <View class="flex-row gap-2">
-            <StageToggle on={false} tone="success" icon={pick} label="没打开" onPress={noop} />
-            <StageToggle on tone="success" icon={pick} label="已选用" onPress={noop} />
-            <StageToggle on tone="destructive" icon={reject} label="已弃用" onPress={noop} />
+            <StageToggle on={false} tone="picked" icon={pick} label="没打开" onPress={noop} />
+            <StageToggle on tone="picked" icon={pick} label="已选用" onPress={noop} />
+            <StageToggle on tone="rejected" icon={reject} label="已舍弃" onPress={noop} />
           </View>
           <Button variant="plain" size="sm" label={bare() ? "显示状态栏" : "藏起状态栏"} onPress={() => bare.set(!bare())} />
         </Floating>

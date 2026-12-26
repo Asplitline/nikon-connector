@@ -12,7 +12,7 @@ export function Page(props: {
   title: string;
   /** 标签栏多高，含底部安全区。一级页面才给，不给就是二级页面。 */
   tabBar?: number;
-  /** iOS 上自己画页头（`OverlayHeader`，没有按钮的用 `PageTitle`），不要系统导航栏。 */
+  /** iOS 上自己画页头（浮着的用 `OverlayHeader`，跟着内容滚走的用 `PageTitle`），不要系统导航栏。 */
   ownHeader?: boolean;
   /** 分组列表页的底色。 */
   grouped?: boolean;

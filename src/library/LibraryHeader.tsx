@@ -1,12 +1,9 @@
-import { computed, lifecycle } from "nsh";
+import { computed, lifecycle, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import filterIcon from "../../assets/icons/list-filter.svg";
 import selectMany from "../../assets/icons/list-checks.svg";
 import { openPage } from "../app/nav";
-import { cameraLink } from "../camera/connection";
-import { isDemo } from "../camera/demo";
-import { cameraStatus } from "../camera/status";
-import { formatCount, formatMonthDay, formatWeekday, isToday } from "../domain/format";
+import { formatCount, formatMonthDay, isToday } from "../domain/format";
 import { groupAt, photoGroups } from "../domain/view";
 import { settings } from "../settings";
 import { Floating } from "../ui/Floating";
@@ -31,10 +28,10 @@ import { filterSections, sortSection, zoomSection } from "./filterMenu";
 import { gridColumns } from "./gridZoom";
 import { catalogWhole, photos } from "./library";
 import { gridScrolled, setHeaderHeight, topGridRow } from "./scrollState";
-import { filterName, libraryStatus } from "./status";
+import { filterName, headerDetail } from "./status";
 
-/** iOS 照片页的页头：停在顶上写最上面那组是哪天、有几张，滚下去写屏幕最上面那张是哪天的。 */
-export function LibraryHeader() {
+/** iOS 照片页的页头：大字写屏幕最上面那张是哪天的，小字写那天有几张。 */
+export function LibraryHeader(props: { over?: ViewRef | null }) {
   const groups = computed(() => {
     return photoGroups(visiblePhotos(), groupMarks(), settings().sort);
   });
@@ -46,33 +43,22 @@ export function LibraryHeader() {
     return group ? formatMonthDay(group) : t("library.noDate");
   };
   const topName = () => groupName(top()?.group);
-  /** 停在最顶上时的标题。没读全时张数还会变，按文件名排时没有组，都只写「照片」。 */
+  /** 停在最顶上时的标题。没读全时哪天在最上面还会变，按文件名排时没有组，都只写「照片」。 */
   const restTitle = () => {
     const first = groups()[0];
     if (!first?.group || !catalogWhole()) return t("tabs.photos");
     // 放到后台过了夜，回来要重新看今天是哪天
     const today = settings().sort !== "rating" && lifecycle() !== "background" && isToday(first.group);
-    return t("library.groupTitle", {
-      group: today ? t("library.today") : groupName(first.group),
-      count: formatCount(first.photos.length),
-    });
+    return today ? t("library.today") : groupName(first.group);
   };
-  const status = cameraStatus(() => {
-    const link = cameraLink();
-    return link && !isDemo(link) ? link : null;
-  });
-  const battery = () => (cameraLink() ? status().battery : null);
-  const topCount = () => {
-    const count = formatCount(top()?.photos.length ?? 0);
-    const day = settings().sort === "rating" ? "" : (top()?.group ?? "");
-    return day ? t("library.dayCount", { weekday: formatWeekday(day), count }) : t("library.count", { count });
-  };
+  /** 最上面那组有几张；按文件名排时没有组，写一共几张。 */
+  const topCount = () => t("library.count", { count: formatCount((top()?.photos ?? visiblePhotos()).length) });
 
   const selecting = () => selected() !== null;
   const rest = () =>
     selecting()
-      ? { title: selectionTitle(), detail: top() ? `${topName()} · ${topCount()}` : libraryStatus() }
-      : { title: filterName() ?? restTitle(), detail: libraryStatus(battery()) };
+      ? { title: selectionTitle(), detail: top() ? topName() : headerDetail(topCount()) }
+      : { title: filterName() ?? restTitle(), detail: headerDetail(topCount()) };
   const passing = () => (selecting() || !top() ? rest() : { title: topName(), detail: topCount() });
 
   const nothing = () => visiblePhotos().length === 0;
@@ -99,6 +85,7 @@ export function LibraryHeader() {
       passing={passing()}
       scrolled={gridScrolled()}
       compact={selecting() && selectedPhotos().length > 0}
+      over={props.over}
       onHeight={setHeaderHeight}
       actions={
         <If

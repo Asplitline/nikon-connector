@@ -11,7 +11,6 @@ import { openPage } from "../app/nav";
 import { cameraLink } from "../camera/connection";
 import { formatBytes, formatCount, formatMoment } from "../domain/format";
 import { displayFile } from "../domain/photo";
-import { shareWithFeedback } from "../library/actions";
 import { photoImage } from "../library/images";
 import { photoById, readFailure, verifiedLink } from "../library/library";
 import { ANDROID } from "../theme";
@@ -23,7 +22,6 @@ import { behindBar, PAGE_FADE } from "../ui/edges";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
-import { shareIcon } from "../ui/icons";
 import { Card, GroupTitle } from "../ui/List";
 import { MediaRow } from "../ui/MediaRow";
 import { Page } from "../ui/Page";
@@ -47,7 +45,7 @@ import {
 
 const ROW_HEIGHT = 68;
 
-/** 存到手机的进度和结果。 */
+/** 保存到相册的进度和结果。 */
 export function TransfersScreen() {
   return (
     <Page title={t("tabs.transfers")} tabBar={tabBarHeight()} ownHeader grouped>
@@ -63,7 +61,7 @@ function TransferList() {
   const rows = computed(() => transferRows(transfers()));
   effect(() => {
     rows();
-    // 传完的一行从「正在传」滑到「已存好」；刚打开这一页时直接摆好
+    // 传完的一行从「正在传」滑到「已保存」；刚打开这一页时直接摆好
     if (placed) list.animateLayout({ type: "easeInEaseOut", duration: MOTION.slow });
     placed = true;
   });
@@ -217,10 +215,6 @@ function TransferItem(props: { item: Transfer; first: boolean; last: boolean }) 
     const { id, state, bytes } = props.item;
     return state === "saving" && now?.id === id && bytes ? now.received / bytes : undefined;
   };
-  const share = () => {
-    const now = photo();
-    if (now) void shareWithFeedback([now]);
-  };
   return (
     <MediaRow
       image={thumbnail().image}
@@ -238,20 +232,14 @@ function TransferItem(props: { item: Transfer; first: boolean; last: boolean }) 
       <If when={canRetry(props.item)}>
         <IconButton icon={retry} color="primary" label={t("action.retry")} onPress={() => retryTransfers([props.item.id])} />
       </If>
-      <If
-        when={props.item.state === "saved"}
-        else={
-          <IconButton
-            icon={cancel}
-            color="muted-foreground"
-            label={t(props.item.state === "failed" ? "action.remove" : "action.cancel")}
-            onPress={() => removeTransfer(props.item.id)}
-          />
-        }
-      >
-        <If when={photo()}>
-          <IconButton icon={shareIcon} color="primary" label={t("action.share")} onPress={share} />
-        </If>
+      {/* 存好的点开照片，那里能分享 */}
+      <If when={props.item.state !== "saved"}>
+        <IconButton
+          icon={cancel}
+          color="muted-foreground"
+          label={t(props.item.state === "failed" ? "action.remove" : "action.cancel")}
+          onPress={() => removeTransfer(props.item.id)}
+        />
       </If>
     </MediaRow>
   );
@@ -273,7 +261,7 @@ function status(item: Transfer): string {
       if (item.failure === "UNSUPPORTED") return t("transfer.unsupported");
       return item.failure ? t(`failure.${item.failure}`) : t("transfer.failed");
     case "saved":
-      return t("transfer.savedAt", { when: formatMoment(item.savedAt ?? 0) });
+      return formatMoment(item.savedAt ?? 0);
     case "saving": {
       const now = transferProgress();
       if (now?.id !== item.id || now.received === 0) return t(transfersStalled() ? "transfer.waitingBusy" : "transfer.starting");

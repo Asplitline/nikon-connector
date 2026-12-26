@@ -36,7 +36,7 @@ void start();
 
 const FILTERS: [string, MarkFilter][] = [
   ["选用", "picked"],
-  ["弃用", "rejected"],
+  ["舍弃", "rejected"],
   ["收藏", "favorite"],
   ["四星", "stars4"],
   ["五星", "stars5"],

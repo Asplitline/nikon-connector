@@ -10,6 +10,7 @@ use std::{
 };
 
 use device_kit::usb::{UsbChannel, UsbError};
+use image::RgbImage;
 use tokio::{
     sync::{mpsc, watch},
     time::timeout,
@@ -18,7 +19,7 @@ use tokio::{
 use crate::{
     CameraEvent, CameraEventKind, CameraFile, ExposureControl, LinkKind, PhotoFormat, ReadPriority,
     WifiTarget, cache::Cache, error::Failure, jpeg, link::usb::UsbLink, live_view::Feed,
-    session::Session, testing::TempDir,
+    session::Session, testing::TempDir, transfer,
 };
 
 #[path = "../examples/support/fake.rs"]
@@ -929,6 +930,152 @@ async fn extracting_waits_in_the_background_and_stops_alone() {
     assert_eq!(full.unwrap(), path);
     assert_eq!(bench.count(0x101B), asked);
     assert!(bench.leftovers().is_empty());
+}
+
+/// 压不小的照片，一张要分好几块才传得完。
+fn heavy_pictures() -> Vec<RgbImage> {
+    let mut seed = 1_u32;
+    let picture = RgbImage::from_fn(1800, 1200, |_, _| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let [_, red, green, blue] = seed.to_le_bytes();
+        image::Rgb([red, green, blue])
+    });
+    vec![picture]
+}
+
+/// `file` 从头开始传过几次。文件头也从头读，但一次读得没这么多。
+fn transfers(bench: &Bench, file: &CameraFile) -> usize {
+    let operations = bench.camera.operations();
+    let begins = operations.iter().filter(|(op, params)| {
+        *op == GET_PARTIAL_OBJECT
+            && params[..2] == [file.handle, 0]
+            && params[2] >= transfer::MIN_CHUNK
+    });
+    begins.count()
+}
+
+async fn transferring(bench: &Bench, file: &CameraFile, times: usize) {
+    let begun = async {
+        while transfers(bench, file) < times {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    timeout(5 * SECOND, begun).await.expect("一直没开始传");
+}
+
+async fn heavy_bench() -> Bench {
+    Bench::new(Options {
+        slow: Duration::from_millis(15),
+        pictures: heavy_pictures(),
+        ..options()
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_prefetch_waits_for_downloads() {
+    let bench = Bench::new(Options {
+        slow: Duration::from_millis(15),
+        ..options()
+    })
+    .await;
+    let files = bench.files().await;
+    let session = &bench.session;
+    let video = find(&files, PhotoFormat::Video, false);
+    let photo = find(&files, PhotoFormat::Jpeg, false);
+
+    let (sender, mut progress) = watch::channel(0);
+    let download = session.download(video.handle, video.key.clone(), sender);
+    let prefetch = async {
+        received(&mut progress, 1).await;
+        let (handle, key) = (photo.handle, photo.key.clone());
+        session.prefetch_full_image(handle, key).await
+    };
+    tokio::pin!(download, prefetch);
+    tokio::select! {
+        biased;
+        done = &mut prefetch => panic!("要排在下载后面：{done:?}"),
+        done = &mut download => { done.unwrap(); }
+    }
+    let path = prefetch.await.unwrap();
+    assert!(read(path) == bench.camera.content(photo.handle));
+}
+
+#[tokio::test]
+async fn a_prefetch_can_be_dropped_at_any_time() {
+    let bench = heavy_bench().await;
+    let files = bench.files().await;
+    let session = &bench.session;
+    let photo = find(&files, PhotoFormat::Jpeg, false);
+    let prefetch = || session.prefetch_full_image(photo.handle, photo.key.clone());
+    let cancel = || session.cancel_prefetch(photo.handle, photo.key.clone());
+
+    let (queued, ()) = tokio::join!(prefetch(), async { cancel() });
+    assert_eq!(queued.unwrap_err().code(), "CANCELLED");
+    let (halfway, ()) = tokio::join!(prefetch(), async {
+        transferring(&bench, photo, 1).await;
+        cancel();
+    });
+    assert_eq!(halfway.unwrap_err().code(), "CANCELLED");
+    assert!(bench.leftovers().is_empty());
+}
+
+#[tokio::test]
+async fn zooming_takes_over_the_prefetch() {
+    let bench = heavy_bench().await;
+    let files = bench.files().await;
+    let session = &bench.session;
+    let photo = find(&files, PhotoFormat::Jpeg, false);
+    let cancel = || session.cancel_prefetch(photo.handle, photo.key.clone());
+
+    // 先放大再说不用备了，和先说不用备又马上放大，正在看的都要拿到。
+    for (round, cancel_first) in [(1, false), (2, true)] {
+        let zoom = async {
+            transferring(&bench, photo, round).await;
+            if cancel_first {
+                cancel();
+            }
+            let zoomed = session.full_image(photo.handle, photo.key.clone());
+            let after = async {
+                if !cancel_first {
+                    cancel();
+                }
+            };
+            tokio::join!(zoomed, after).0
+        };
+        let prefetch = session.prefetch_full_image(photo.handle, photo.key.clone());
+        let (prefetched, zoomed) = tokio::join!(prefetch, zoom);
+        let path = zoomed.unwrap();
+        assert_eq!(prefetched.unwrap(), path);
+        assert_eq!(transfers(&bench, photo), round, "接着取，不能从头来");
+        assert!(read(path.clone()) == bench.camera.content(photo.handle));
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_zoomed_prefetch_no_longer_waits_for_downloads() {
+    let bench = heavy_bench().await;
+    let files = bench.files().await;
+    let session = &bench.session;
+    let photo = find(&files, PhotoFormat::Jpeg, false);
+    let video = find(&files, PhotoFormat::Video, false);
+
+    let prefetch = session.prefetch_full_image(photo.handle, photo.key.clone());
+    let look = async {
+        transferring(&bench, photo, 1).await;
+        let download = session.download(video.handle, video.key.clone(), watch::channel(0).0);
+        let zoomed = session.full_image(photo.handle, photo.key.clone());
+        tokio::pin!(download, zoomed);
+        tokio::select! {
+            biased;
+            done = &mut download => panic!("放大的要排在下载前面：{done:?}"),
+            done = &mut zoomed => { done.unwrap(); }
+        }
+        download.await.unwrap();
+    };
+    let (prefetched, ()) = tokio::join!(prefetch, look);
+    prefetched.unwrap();
 }
 
 #[tokio::test]

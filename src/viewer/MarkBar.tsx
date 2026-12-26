@@ -83,7 +83,7 @@ export function FavoriteButton(props: { photo: Photo }) {
   );
 }
 
-/** 选用和弃用，看图时最要紧的两个。再点一次就取消。 */
+/** 选用和舍弃，看图时最要紧的两个。再点一次就取消。 */
 export function VerdictToggles(props: MarkProps) {
   const verdict = () => mark(props.photo.id).verdict;
   const pickPop = createMotion();
@@ -103,7 +103,7 @@ export function VerdictToggles(props: MarkProps) {
     <>
       <StageToggle
         on={picked()}
-        tone="success"
+        tone="picked"
         icon={pick}
         label={t(picked() ? "mark.picked" : "mark.pick")}
         spokenLabel={t(picked() ? "mark.unpick" : "mark.pick")}
@@ -112,7 +112,7 @@ export function VerdictToggles(props: MarkProps) {
       />
       <StageToggle
         on={rejected()}
-        tone="destructive"
+        tone="rejected"
         icon={reject}
         label={t(rejected() ? "mark.rejected" : "mark.reject")}
         spokenLabel={t(rejected() ? "mark.unreject" : "mark.reject")}

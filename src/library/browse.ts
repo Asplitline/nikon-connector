@@ -68,6 +68,28 @@ export function toggleSelected(id: string): void {
   });
 }
 
+/**
+ * 从 `from` 起滑着连选，返回的函数把范围拉到 `to`，往回滑会还原。
+ * 起点原来没选就把滑过的都选上，原来选了就都取消。返回有没有选成。
+ */
+export function rangeSelection(from: string): (to: string) => boolean {
+  const before: ReadonlySet<string> = selection() ?? new Set();
+  const choose = !before.has(from);
+  return (to) => {
+    // 滑到一半可能退出了多选，也可能又读到几张，所以每次重新找
+    const order = visiblePhotos().map(({ id }) => id);
+    const [start, end] = [order.indexOf(from), order.indexOf(to)];
+    if (selection() === null || start < 0 || end < 0) return false;
+    const next = new Set(before);
+    for (const id of order.slice(Math.min(start, end), Math.max(start, end) + 1)) {
+      if (choose) next.add(id);
+      else next.delete(id);
+    }
+    selection.set(next);
+    return true;
+  };
+}
+
 /** 全选一组；已经全选时改成全不选。 */
 export function toggleGroup(group: readonly Photo[]): void {
   selection.update((current) => {

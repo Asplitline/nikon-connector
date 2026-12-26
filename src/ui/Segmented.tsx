@@ -58,9 +58,9 @@ export function Segmented<T extends string>(props: Choice<T> & { options: readon
   );
 }
 
-/** 浮在照片上的一条分段，每项写着有几个。位置不够时用 `stacked`，数字放到名字下面。 */
+/** 浮在照片上的一条分段，`counts` 是名字后面写不写有几个，读屏一直念；`small` 是只写名字也排不下时用的小字。 */
 export function FloatingSegments<T extends string>(
-  props: Choice<T> & { options: readonly { value: T; label: string; count: string }[]; stacked?: boolean },
+  props: Choice<T> & { options: readonly { value: T; label: string; count: string }[]; counts?: boolean; small?: boolean },
 ) {
   const pick = picker(props);
   return (
@@ -80,20 +80,19 @@ export function FloatingSegments<T extends string>(
                 onPress={() => pick(option().value)}
                 hitSlop={{ top: 4, bottom: 4 }}
                 android={ripple()}
-                class={`min-w-0 flex-auto items-center justify-center rounded-full px-1 transition-opacity duration-120 active:opacity-60 ${props.stacked ? "" : "flex-row gap-1"} ${FOCUS}`}
+                class={`min-w-0 flex-auto items-center justify-center rounded-full px-1 transition-opacity duration-120 active:opacity-60 flex-row gap-1 ${FOCUS}`}
               >
                 <Text
                   maxFontSizeMultiplier={TIGHT_TEXT}
-                  class={`truncate text-foreground ${props.stacked ? "text-xs" : "text-base"} ${on() ? "font-semibold" : "font-medium"}`}
+                  class={`truncate text-foreground ${props.small ? "text-xs" : "text-base"} ${on() ? "font-semibold" : "font-medium"}`}
                 >
                   {option().label}
                 </Text>
-                <Text
-                  maxFontSizeMultiplier={TIGHT_TEXT}
-                  class={`tabular-nums text-foreground ${props.stacked ? "text-xs" : "text-sm"}`}
-                >
-                  {option().count}
-                </Text>
+                <If when={props.counts}>
+                  <Text maxFontSizeMultiplier={TIGHT_TEXT} class="text-sm tabular-nums text-foreground">
+                    {option().count}
+                  </Text>
+                </If>
               </Tab>
             );
           }}

@@ -10,7 +10,7 @@ import { photos, verifiedLink } from "../library/library";
 import { marks } from "../library/marks";
 import { measure, measuring, shootingInfoOf } from "../library/shootingInfo";
 import { Chip, ChipRow } from "../ui/Chip";
-import { behindBar, FADE, PAGE_FADE } from "../ui/edges";
+import { behindBar, PAGE_FADE, TITLE_FADE } from "../ui/edges";
 import { EmptyState } from "../ui/EmptyState";
 import { Group, GroupCell, Row } from "../ui/List";
 import { Meter } from "../ui/Meter";
@@ -69,7 +69,8 @@ export function StatsScreen() {
           class="flex-1"
           contentClass="w-full max-w-xl gap-6 self-center px-4 pt-4"
           contentStyle={{ paddingBottom: behindBar(safeArea().bottom) + 24 }}
-          fadingEdgeLength={{ start: FADE, end: PAGE_FADE }}
+          fadingEdgeLength={PAGE_FADE}
+          style={{ maskImage: TITLE_FADE }}
         >
           <View class="gap-1 px-4">
             <Text role="header" class="text-2xl font-semibold text-foreground">

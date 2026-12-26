@@ -1,4 +1,5 @@
 import { type AnimatedValue, type GestureResponderEvent, signal } from "nsh";
+import { clamp } from "../lib/clamp";
 import { haptic } from "../lib/haptics";
 import { settings, updateSettings } from "../settings";
 import { MOTION } from "../theme/motion";
@@ -10,8 +11,6 @@ const MAX_COLUMNS = 8;
 const STICK = 0.1;
 /** 到头了还能再捏动一点，松手弹回。 */
 const OVERSHOOT = 0.15;
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** 网格一行几张。 */
 export const gridColumns = () => clamp(settings().gridColumns, MIN_COLUMNS, MAX_COLUMNS);

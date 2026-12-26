@@ -3,18 +3,20 @@ import { Dialog, Sheet } from "nsh/base";
 import close from "../../assets/icons/x.svg";
 import { t } from "nsh/i18n";
 import { ANDROID } from "../theme";
-import { behindBar, FADE, PAGE_FADE } from "./edges";
+import { behindBar, PAGE_FADE, TITLE_FADE } from "./edges";
 import { IconButton } from "./IconButton";
 
 /** 底部面板：iOS 用系统 Sheet，Android 用 Material 底部面板。内容每次打开时重新创建，放不下时标题不动、内容滚动。 */
 export function BottomSheet(props: {
   open: boolean;
   title: string;
+  /** iOS 停在半屏时不压暗上面的内容，还能接着操作它。 */
+  undimmed?: boolean;
   onClose: () => void;
   children: JSX.Element;
 }) {
   const body = () => (
-    <View class={`w-full max-w-xl gap-4 self-center ${ANDROID ? "max-h-full shrink pt-2" : "flex-1 pt-5"}`}>
+    <View class={`w-full max-w-xl gap-1 self-center ${ANDROID ? "max-h-full shrink pt-2" : "flex-1 pt-5"}`}>
       <View class="min-h-(--hit) flex-row items-center justify-between gap-3 px-4">
         <Text role="header" class={`flex-1 text-xl ${ANDROID ? "" : "font-semibold"} text-foreground`}>
           {props.title}
@@ -25,9 +27,9 @@ export function BottomSheet(props: {
       </View>
       <Scroll
         class="shrink"
-        contentClass="gap-6 px-4"
-        fadingEdgeLength={{ start: FADE, end: PAGE_FADE }}
-        style={{ marginBottom: ANDROID ? safeArea().bottom : 0 }}
+        contentClass="gap-6 px-4 pt-3"
+        fadingEdgeLength={PAGE_FADE}
+        style={{ marginBottom: ANDROID ? safeArea().bottom : 0, maskImage: TITLE_FADE }}
         contentStyle={{ paddingBottom: behindBar(safeArea().bottom) + 24 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -61,6 +63,7 @@ export function BottomSheet(props: {
       onOpenChange={follow}
       presentation="pageSheet"
       detents={["medium", "large"]}
+      largestUndimmedDetent={props.undimmed ? "medium" : undefined}
       grabber
       class="flex-1 bg-sheet"
       accessibilityLabel={props.title}

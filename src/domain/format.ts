@@ -22,7 +22,6 @@ export const formatMonthDay = (day: string) =>
     ...(thisYear(day) ? {} : { year: "numeric" }),
   });
 
-export const formatWeekday = (day: string) => date(`${day}T00:00:00`).toLocaleDateString(locale(), { weekday: "short" });
 
 export const formatShortDay = (capturedAt: string) =>
   date(capturedAt).toLocaleDateString(locale(), { month: "numeric", day: "numeric" });

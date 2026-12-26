@@ -57,7 +57,7 @@ export interface TransferProgress {
 
 const KEY = "transfers";
 const ALBUM = "Nikon Connector";
-/** 已经不在这张卡上的照片，存好的记录最多留多少条。还在卡上的都留着：「已存」和要不要再存都靠它。 */
+/** 已经不在这张卡上的照片，存好的记录最多留多少条。还在卡上的都留着：「已保存」和要不要再存都靠它。 */
 const HISTORY = 2000;
 /** 传了这么久之后的速度才拿来估时间。 */
 const SETTLE_MS = 1000;

@@ -29,17 +29,8 @@ action.share:
   zh-Hans: 分享
   en: Share
 action.save:
-  zh-Hans: 存到手机
-  en: Save to phone
-action.saveRaw:
-  zh-Hans: 存 RAW
-  en: Save RAW
-action.saveJpeg:
-  zh-Hans: 存 JPEG
-  en: Save JPEG
-action.saveHeif:
-  zh-Hans: 存 HEIF
-  en: Save HEIF
+  zh-Hans: 保存
+  en: Save
 action.select:
   zh-Hans: 选择
   en: Select
@@ -98,12 +89,6 @@ action.removeAll:
 source.count:
   zh-Hans: "%{camera} · %{count} 张"
   en: "%{camera} · %{count} on card"
-source.total:
-  zh-Hans: "%{camera} · 共 %{count} 张"
-  en: "%{camera} · %{count} on card"
-source.battery:
-  zh-Hans: "电量 %{level}"
-  en: "Battery %{level}"
 source.filtered:
   zh-Hans: "%{camera} · %{count} 张"
   en: "%{camera} · %{count} shown"
@@ -113,6 +98,9 @@ source.reading:
 source.offline:
   zh-Hans: "离线 · 上次连接 %{when}"
   en: "Offline · last connected %{when}"
+source.offlineShort:
+  zh-Hans: 离线
+  en: Offline
 source.checking:
   zh-Hans: 正在读取照片…
   en: Reading photos…
@@ -129,7 +117,7 @@ source.demo:
   zh-Hans: 演示照片
   en: Demo photos
 source.demoOnly:
-  zh-Hans: 演示照片不能存到手机，也不能分享。
+  zh-Hans: 演示照片不能保存，也不能分享。
   en: Demo photos cannot be saved or shared.
 source.exitDemo:
   zh-Hans: 退出演示
@@ -171,27 +159,18 @@ library.noDate:
 library.today:
   zh-Hans: 今天
   en: Today
-library.groupTitle:
-  zh-Hans: "%{group} %{count} 张"
-  en: "%{group}: %{count}"
 library.count:
   zh-Hans: "%{count} 张"
   en: "%{count}"
 library.countSaved:
-  zh-Hans: "%{count} 张，已存 %{saved} 张"
+  zh-Hans: "%{count} 张，已保存 %{saved} 张"
   en: "%{count}, %{saved} saved"
-library.dayCount:
-  zh-Hans: "%{weekday}，%{count} 张"
-  en: "%{weekday} · %{count}"
 library.saveCount:
-  zh-Hans: "存 %{count} 张"
+  zh-Hans: "保存 %{count} 张"
   en: "Save %{count}"
 library.queuedShort:
   zh-Hans: 已排队
   en: Queued
-library.savedShort:
-  zh-Hans: 已存
-  en: Saved
 library.showTabs:
   zh-Hans: 显示标签栏
   en: Show tab bar
@@ -199,13 +178,13 @@ library.selectRange:
   zh-Hans: 选一批
   en: Select several
 library.saveKeepers:
-  zh-Hans: 全部存到手机
-  en: Save all to phone
+  zh-Hans: 全部保存
+  en: Save all
 library.keepersQueued:
   zh-Hans: 已加入传输
   en: In Transfers
 library.keepersPartly:
-  zh-Hans: 能存的已存好
+  zh-Hans: 能保存的都已保存
   en: Supported saved
 library.selected:
   zh-Hans: "已选 %{count} 张"
@@ -248,7 +227,7 @@ filter.mark.picked:
   zh-Hans: 选用
   en: Picked
 filter.mark.rejected:
-  zh-Hans: 弃用
+  zh-Hans: 舍弃
   en: Rejected
 filter.mark.favorite:
   zh-Hans: 收藏
@@ -297,13 +276,13 @@ mark.picked:
   zh-Hans: 已选用
   en: Picked
 mark.reject:
-  zh-Hans: 弃用
+  zh-Hans: 舍弃
   en: Reject
 mark.unreject:
-  zh-Hans: 取消弃用
+  zh-Hans: 取消舍弃
   en: Unreject
 mark.rejected:
-  zh-Hans: 已弃用
+  zh-Hans: 已舍弃
   en: Rejected
 mark.favorite:
   zh-Hans: 收藏
@@ -327,19 +306,19 @@ mark.rating:
   zh-Hans: 星级
   en: Rating
 mark.saved:
-  zh-Hans: 已存到手机
-  en: Saved to phone
+  zh-Hans: 已保存
+  en: Saved
 mark.writeRefused:
   zh-Hans: 有照片没能写回相机，可能在机身上加了保护。
   en: Some photos could not be updated on the camera. They may be protected.
 mark.rejectExplained:
-  zh-Hans: 弃用只是打标，不会删除卡上的照片。
+  zh-Hans: 舍弃只是打标，不会删除卡上的照片。
   en: Rejecting only marks a photo. Nothing is deleted from the card.
 mark.pickedMany:
   zh-Hans: "已选用 %{count} 张"
   en: "Picked %{count}"
 mark.rejectedMany:
-  zh-Hans: "已弃用 %{count} 张，不会删除卡上的照片"
+  zh-Hans: "已舍弃 %{count} 张，不会删除卡上的照片"
   en: "Rejected %{count}. Nothing is deleted from the card."
 
 save.queued:
@@ -352,13 +331,13 @@ save.already:
   zh-Hans: 已经在传输列表里了
   en: Already in Transfers
 save.done:
-  zh-Hans: "已存好 %{count} 张"
+  zh-Hans: "已保存 %{count} 张"
   en: "Saved %{count} to your library"
 save.queuedPartly:
-  zh-Hans: "%{count} 张已加入传输，N-RAW 视频存不进系统相册"
+  zh-Hans: "%{count} 张已加入传输，N-RAW 视频不能保存到系统相册"
   en: "Added to transfers: %{count}. N-RAW video cannot go into your photo library."
 save.rawVideo:
-  zh-Hans: N-RAW 视频存不进系统相册，要用电脑拷贝。
+  zh-Hans: N-RAW 视频不能保存到系统相册，要用电脑拷贝。
   en: N-RAW video cannot go into your photo library. Copy it with a computer.
 save.recordsFull:
   zh-Hans: 应用的记录存满了，新的改动没存下来。清空传输记录可以腾出地方。
@@ -393,7 +372,7 @@ viewer.loadFailed:
   zh-Hans: 这张照片没读出来
   en: Could not load this photo
 viewer.video:
-  zh-Hans: 视频要先存到手机再播放
+  zh-Hans: 视频要先保存到相册再播放
   en: Save the video to your phone to play it
 viewer.focusShown:
   zh-Hans: 已标出对焦点
@@ -473,16 +452,16 @@ transfer.failed:
   zh-Hans: 没传成
   en: Not saved
 transfer.saved:
-  zh-Hans: 已存好
+  zh-Hans: 已保存
   en: Saved
 transfer.clear:
   zh-Hans: 清空记录
   en: Clear list
 transfer.clearTitle:
-  zh-Hans: 清空已存好的记录？
+  zh-Hans: 清空已保存的记录？
   en: Clear the saved list?
 transfer.clearNote:
-  zh-Hans: 相册里的照片不会删除，照片上的「已存」标记会去掉。
+  zh-Hans: 相册里的照片不会删除，照片上的「已保存」标记会去掉。
   en: Photos stay in your library. Their saved marks are removed.
 transfer.removeTitle:
   zh-Hans: 移除没传成的记录？
@@ -491,22 +470,22 @@ transfer.removeNote:
   zh-Hans: 这些再试也传不了。只去掉这里的记录，相机和相册里的照片都不动。
   en: Trying again won't save these. Only this list changes. Photos on the camera and in your library stay.
 transfer.emptyTitle:
-  zh-Hans: 还没有存过照片
+  zh-Hans: 还没有保存过照片
   en: Nothing saved yet
 transfer.emptyBody:
-  zh-Hans: 看图时点「存到手机」，或者在照片里多选几张一起存。
-  en: "Tap Save to phone while viewing, or select several in Photos."
+  zh-Hans: 看图时点「保存」，或者在照片里多选几张一起保存。
+  en: "Tap Save while viewing, or select several in Photos."
 transfer.overall:
   zh-Hans: "还剩 %{count} 个"
   en: "%{count} left"
 transfer.round:
-  zh-Hans: "共 %{total} 个，已存 %{saved} 个"
+  zh-Hans: "共 %{total} 个，已保存 %{saved} 个"
   en: "%{saved} of %{total} saved"
 transfer.savedTitle:
-  zh-Hans: "已存 %{count} 张"
+  zh-Hans: "已保存 %{count} 张"
   en: "%{count} saved"
 transfer.savedWhere:
-  zh-Hans: 在手机的系统相册里
+  zh-Hans: 在系统相册里
   en: In your photo library
 transfer.failedTitle:
   zh-Hans: "%{count} 个没传成"
@@ -547,11 +526,8 @@ transfer.secondsLeft:
 transfer.minutesLeft:
   zh-Hans: "剩 %{count} 分钟"
   en: "%{count} min left"
-transfer.savedAt:
-  zh-Hans: "%{when} 存入相册"
-  en: "Saved %{when}"
 transfer.accessTitle:
-  zh-Hans: 没有存照片的权限
+  zh-Hans: 没有保存照片的权限
   en: Photos access is off
 transfer.accessBody:
   zh-Hans: 在系统设置里允许本 App 添加照片，然后重试。
@@ -591,7 +567,7 @@ failure.STORAGE_FULL:
   zh-Hans: 手机空间不够了
   en: The phone is out of storage
 failure.SAVE_FAILED:
-  zh-Hans: 没能存进相册
+  zh-Hans: 没能保存到相册
   en: Could not save to your photo library
 
 connect.wifi:
@@ -887,11 +863,14 @@ camera.firmware:
   zh-Hans: "固件 %{version}"
   en: "Firmware %{version}"
 
+prefs.screen:
+  zh-Hans: 设置
+  en: Settings
 prefs.title:
   zh-Hans: 选片
   en: Culling
 prefs.saveFormat:
-  zh-Hans: 存到手机的格式
+  zh-Hans: 保存格式
   en: Save format
 prefs.format.jpeg:
   zh-Hans: JPEG
@@ -900,8 +879,8 @@ prefs.format.raw:
   zh-Hans: RAW
   en: RAW
 prefs.format.both:
-  zh-Hans: 两种都存
-  en: Both
+  zh-Hans: RAW 和 JPEG
+  en: RAW and JPEG
 prefs.formatNote.jpeg:
   zh-Hans: 只拍了 RAW 的照片，取相机生成的全尺寸 JPEG。
   en: RAW-only photos use the full-size JPEG the camera embeds.
@@ -909,7 +888,7 @@ prefs.formatNote.raw:
   zh-Hans: 每张约 25 MB，传得慢一些。
   en: "About 25 MB each, so they take longer."
 prefs.formatNote.both:
-  zh-Hans: 每张存一份 RAW 和一份 JPEG。
+  zh-Hans: 每张保存一份 RAW 和一份 JPEG。
   en: Saves a RAW and a JPEG of each photo.
 prefs.writeBack:
   zh-Hans: 星级写回相机
