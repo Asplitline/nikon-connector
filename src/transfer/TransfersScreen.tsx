@@ -14,6 +14,7 @@ import { displayFile } from "../domain/photo";
 import { shareWithFeedback } from "../library/actions";
 import { photoImage } from "../library/images";
 import { photoById, readFailure, verifiedLink } from "../library/library";
+import { ANDROID } from "../theme";
 import { MOTION } from "../theme/motion";
 import { StatusWash } from "../ui/BarWash";
 import { Button } from "../ui/Button";
@@ -37,6 +38,7 @@ import {
   removeFailed,
   removeTransfer,
   retryTransfers,
+  roundProgress,
   type Transfer,
   transferProgress,
   transfers,
@@ -78,7 +80,7 @@ function TransferList() {
       fadingEdgeLength={PAGE_FADE}
       header={
         <>
-          <PageTitle title={t("tabs.transfers")} />
+          <TransfersTitle />
           <Summary />
         </>
       }
@@ -97,7 +99,29 @@ function TransferList() {
   );
 }
 
-/** 还剩多少；没有相册权限时在这里说一次怎么办。 */
+/** iOS 的标题：还剩几个、存了几张；什么都没有时才写「传输」。 */
+function TransfersTitle() {
+  const saved = () => new Set(transfers().flatMap((item) => (item.state === "saved" ? [item.photoId] : []))).size;
+  const failed = () => transfers().filter((item) => item.state === "failed").length;
+  const title = () => {
+    if (pendingCount() > 0) return t("transfer.overall", { count: formatCount(pendingCount()) });
+    if (saved() > 0) return t("transfer.savedTitle", { count: formatCount(saved()) });
+    return failed() > 0 ? t("transfer.failedTitle", { count: formatCount(failed()) }) : t("tabs.transfers");
+  };
+  /** 只有一个时，那一行自己有进度。 */
+  const round = () => {
+    const now = roundProgress();
+    return now && now.total > 1 ? now : null;
+  };
+  const detail = () => {
+    const now = round();
+    if (now) return t("transfer.round", { saved: formatCount(now.saved), total: formatCount(now.total) });
+    return pendingCount() === 0 && saved() > 0 ? t("transfer.savedWhere") : undefined;
+  };
+  return <PageTitle title={title()} detail={detail()} progress={round()?.value} />;
+}
+
+/** Android 写还剩多少，iOS 写在标题里；没有相册权限时在这里说一次怎么办。 */
 function Summary() {
   // 去系统设置改完权限回来，要重新看一眼
   const denied = () =>
@@ -106,7 +130,7 @@ function Summary() {
     PhotoLibrary.access() === "denied";
   return (
     <View class="gap-3">
-      <If when={pendingCount() > 0}>
+      <If when={ANDROID && pendingCount() > 0}>
         <Text accessibilityLiveRegion="polite" class="text-base tabular-nums text-muted-foreground">
           {t("transfer.overall", { count: formatCount(pendingCount()) })}
         </Text>

@@ -210,17 +210,20 @@ test("ios: 照片接着排不插日期行；滚下去页头写最上面那张是
   await app.waitFor("label:显示标签栏", { state: "gone" });
 });
 
-test("ios: 筛选一直在底下，每项写着几张；点一下就筛，标题换成筛的是什么", async () => {
+test("ios: 筛选一直在底下，每项写着几张；点一下就筛，标题换成筛的是什么，没筛时写最上面那天有几张", async () => {
   const app = await openDemo("ios");
+  expect(app.shows("text:12月20日 5 张")).toBe(true);
+  expect(app.shows("text:演示照片 · 共 18 张")).toBe(true);
   await app.press("text:选择");
   await app.press("label:/照片 DSC_0427/");
   await app.press("role:toolbar >> label:选用");
   await app.press("label:/^选用, 1$/");
   await app.waitFor("text:/^1 张/");
+  expect(app.shows("text:12月20日 5 张")).toBe(false);
   expect(app.shows("label:/照片 DSC_0429/")).toBe(false);
   await app.press("label:/^全部, /");
   await app.waitFor("label:/照片 DSC_0429/");
-  expect(app.shows("text:照片")).toBe(true);
+  expect(app.shows("text:12月20日 5 张")).toBe(true);
 });
 
 /** 一行摆得下几张。 */

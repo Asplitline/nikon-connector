@@ -1,7 +1,7 @@
 import { t } from "nsh/i18n";
 import { cameraLink, connection } from "../camera/connection";
 import { isDemo } from "../camera/demo";
-import { formatCount, formatMoment } from "../domain/format";
+import { formatCount, formatMoment, formatPercent } from "../domain/format";
 import { settings } from "../settings";
 import { ANDROID } from "../theme";
 import { savedPhotoIds } from "../transfer/transfers";
@@ -25,8 +25,8 @@ function filteredCount(): string {
   return saved > 0 ? t("library.countSaved", { count, saved: formatCount(saved) }) : t("library.count", { count });
 }
 
-/** 照片从哪来、现在连没连着。iOS 的标题写了筛的是什么，这里就只写张数。 */
-export function libraryStatus(): string {
+/** 照片从哪来、现在连没连着。iOS 的标题写了筛的是什么，这里就只写张数；知道电量时带上。 */
+export function libraryStatus(battery?: number | null): string {
   const failed = readFailure();
   if (failed === "CAMERA_BUSY") return t("source.busy");
   if (failed) return t("source.failed", { reason: t(`failure.${failed}`) });
@@ -37,7 +37,11 @@ export function libraryStatus(): string {
   if (!ANDROID && filtered()) return filteredCount();
   if (link) {
     const count = formatCount(visiblePhotos().length);
-    return t(filtered() ? "source.filtered" : "source.count", { camera: isDemo(link) ? t("source.demo") : link.info.model, count });
+    const camera = isDemo(link) ? t("source.demo") : link.info.model;
+    if (ANDROID) return t(filtered() ? "source.filtered" : "source.count", { camera, count });
+    // 标题写的是最上面那组有几张，这里要说清是总数
+    const total = t("source.total", { camera, count });
+    return battery == null ? total : `${total} · ${t("source.battery", { level: formatPercent(battery / 100) })}`;
   }
   const now = connection();
   if (now.phase === "connecting") return t("source.connecting");

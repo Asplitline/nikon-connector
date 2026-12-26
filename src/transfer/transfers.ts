@@ -64,6 +64,8 @@ const SETTLE_MS = 1000;
 
 const items = signal<readonly Transfer[]>([]);
 const progress = signal<TransferProgress | null>(null);
+/** 从有东西在排到全部传完算一轮，这一轮存好了几个。 */
+const roundSaved = signal(0);
 /** 相机在忙，停下来等它。 */
 const stalled = signal(false);
 /** 传的时候屏幕不熄，叫一声放开；等相机忙完的时候不占着。 */
@@ -100,8 +102,22 @@ function persist(): void {
   saveSoon(KEY, () => JSON.stringify(items()));
 }
 
+/** 这一轮传到哪了，没有在排的时候是 `null`。`value` 是 0 到 1，算上正在传的那个。 */
+export const roundProgress = computed(() => {
+  const pending = pendingCount();
+  if (pending === 0) return null;
+  const now = progress();
+  const bytes = now && items().find((item) => item.id === now.id)?.bytes;
+  const part = now && bytes ? Math.min(1, now.received / bytes) : 0;
+  const total = roundSaved() + pending;
+  return { saved: roundSaved(), total, value: (roundSaved() + part) / total };
+});
+
 function change(update: (all: readonly Transfer[]) => readonly Transfer[]): void {
-  items.update(update);
+  batch(() => {
+    items.update(update);
+    if (pendingCount() === 0) roundSaved.set(0);
+  });
   persist();
 }
 
@@ -420,7 +436,10 @@ async function saveOne(link: CameraLink, item: Transfer): Promise<Outcome> {
     if (stalled()) setStalled(false);
     if (cancelled === item.id) return "next";
     await PhotoLibrary.save(path, { fileName: item.fileName, album: ALBUM, capturedAt: item.capturedAt });
-    patch(item.id, { state: "saved", savedAt: Date.now() });
+    batch(() => {
+      roundSaved.update((count) => count + 1);
+      patch(item.id, { state: "saved", savedAt: Date.now() });
+    });
     // 马上落盘：晚一步，应用这时被结束的话，下次会再存一份
     flushSaves();
     finished.push(photo);

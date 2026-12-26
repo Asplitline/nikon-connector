@@ -1,6 +1,7 @@
 // 一张照片的几个文件不是一起读到的：双卡先到的可能是副卡那份小的，RAW 和 JPEG 分卡存、刚拍完时先到一个。
 import { expect, test } from "nsh/test";
 import { Storage } from "nsh";
+import { PhotoLibrary } from "device-kit";
 import { photoId } from "../domain/photo";
 import { file } from "../domain/testing";
 import { flushSaves } from "../lib/persist";
@@ -13,6 +14,7 @@ import {
   removeTransfer,
   restoreTransfers,
   retryTransfers,
+  roundProgress,
   runTransfers,
   saveStatus,
   savedPhotoIds,
@@ -139,6 +141,46 @@ test("从 RAW 里取 JPEG 时相机忙过一次：一收到东西就不再说在
   open();
   await done;
   disconnect();
+});
+
+test("一轮的进度：传完的和正在传的都算，取消的不算；全部传完就没有了，下一轮重新数", async () => {
+  await restart([]);
+  const files = ["DSC_0011.JPG", "DSC_0012.JPG", "DSC_0013.JPG"].map((name) => file(name, { bytes: 10_000_000 }));
+  const { link } = fakeCamera("3000060", files);
+  const { save: realSave } = PhotoLibrary;
+  Object.assign(PhotoLibrary, { save: async () => {} });
+  let step = gate();
+  link.download = async (_handle, _key, onProgress) => {
+    onProgress(5_000_000);
+    await step.opened;
+    return "/tmp/photo.jpg";
+  };
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+  const all = files.map((item) => photoById().get(photoId(item))).filter((photo) => photo !== undefined);
+  expect(roundProgress()).toBe(null);
+
+  saveToPhone(all, "jpeg");
+  const done = runTransfers();
+  await until(() => transferProgress()?.received === 5_000_000);
+  expect(roundProgress()).toEqual({ saved: 0, total: 3, value: 0.5 / 3 });
+  const first = step;
+  step = gate();
+  first.open();
+  await until(() => roundProgress()?.saved === 1 && transferProgress()?.received === 5_000_000);
+  expect(roundProgress()).toEqual({ saved: 1, total: 3, value: 1.5 / 3 });
+  removeTransfer(`${photoId(files[2])}#jpeg`);
+  expect(roundProgress()?.total).toBe(2);
+  step.open();
+  await done;
+  expect(roundProgress()).toBe(null);
+
+  await restart([]);
+  saveToPhone(all.slice(0, 2), "jpeg");
+  expect(roundProgress()).toEqual({ saved: 0, total: 2, value: 0 });
+  disconnect();
+  await restart([]);
+  Object.assign(PhotoLibrary, { save: realSave });
 });
 
 test("读到一半时点了存到手机，等读全了存大的那份", async () => {

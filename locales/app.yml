@@ -98,6 +98,12 @@ action.removeAll:
 source.count:
   zh-Hans: "%{camera} · %{count} 张"
   en: "%{camera} · %{count} on card"
+source.total:
+  zh-Hans: "%{camera} · 共 %{count} 张"
+  en: "%{camera} · %{count} on card"
+source.battery:
+  zh-Hans: "电量 %{level}"
+  en: "Battery %{level}"
 source.filtered:
   zh-Hans: "%{camera} · %{count} 张"
   en: "%{camera} · %{count} shown"
@@ -162,6 +168,12 @@ library.failedBody:
 library.noDate:
   zh-Hans: 没有拍摄时间
   en: No date
+library.today:
+  zh-Hans: 今天
+  en: Today
+library.groupTitle:
+  zh-Hans: "%{group} %{count} 张"
+  en: "%{group}: %{count}"
 library.count:
   zh-Hans: "%{count} 张"
   en: "%{count}"
@@ -487,6 +499,18 @@ transfer.emptyBody:
 transfer.overall:
   zh-Hans: "还剩 %{count} 个"
   en: "%{count} left"
+transfer.round:
+  zh-Hans: "共 %{total} 个，已存 %{saved} 个"
+  en: "%{saved} of %{total} saved"
+transfer.savedTitle:
+  zh-Hans: "已存 %{count} 张"
+  en: "%{count} saved"
+transfer.savedWhere:
+  zh-Hans: 在手机的系统相册里
+  en: In your photo library
+transfer.failedTitle:
+  zh-Hans: "%{count} 个没传成"
+  en: "%{count} not saved"
 transfer.waiting:
   zh-Hans: 等待中
   en: Waiting

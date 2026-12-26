@@ -39,6 +39,9 @@ export const formatDateTime = (capturedAt: string) =>
 const formatClock = (at: number) =>
   new Date(at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
 
+/** `day` 是 `2026-12-26` 这样的。 */
+export const isToday = (day: string) => date(`${day}T00:00:00`).toDateString() === new Date().toDateString();
+
 /** 手机上的一个时刻：今天的只写钟点。 */
 export const formatMoment = (at: number) =>
   new Date(at).toDateString() === new Date().toDateString() ? formatClock(at) : formatDateTime(new Date(at).toISOString());

@@ -1,7 +1,9 @@
 import { type JSX, safeArea, Text, View } from "nsh";
 
 /** 标题最多放大到这个倍数，和系统的大标题差不多。 */
-export const TITLE_SCALE = 1.3;
+const TITLE_SCALE = 1.3;
+/** 标题里写着日期和张数，放不下时先缩小，再截断。 */
+export const TITLE_FIT = { maxFontSizeMultiplier: TITLE_SCALE, adjustsFontSizeToFit: true, minimumFontScale: 0.6 };
 /** 标题下面那行最多放大到这个倍数，再大就比标题还大了。 */
 const DETAIL_SCALE = 2;
 /** 底色过了页头还要淡多远。 */
@@ -68,7 +70,7 @@ function Titles(props: { face: Face; shown: boolean; compact?: boolean; passing?
     >
       {/* 两种标题一样高，换的时候下面那行不跳 */}
       <View class="min-h-(--hit) justify-center">
-        <Text role="header" maxFontSizeMultiplier={TITLE_SCALE} class={`truncate font-bold tabular-nums text-foreground ${size()}`}>
+        <Text role="header" {...TITLE_FIT} class={`truncate font-bold tabular-nums text-foreground ${size()}`}>
           {props.face.title}
         </Text>
       </View>

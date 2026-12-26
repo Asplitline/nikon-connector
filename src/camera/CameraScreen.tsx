@@ -6,7 +6,7 @@ import { StatusWash } from "../ui/BarWash";
 import { behindBar, PAGE_FADE } from "../ui/edges";
 import { Page } from "../ui/Page";
 import { PageTitle } from "../ui/PageTitle";
-import { CameraCard } from "./CameraCard";
+import { CameraCard, linkDetail } from "./CameraCard";
 import { ConnectGuide } from "./ConnectGuide";
 import { cameraLink } from "./connection";
 import { Preferences } from "./Preferences";
@@ -34,7 +34,9 @@ export function CameraScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        <PageTitle title={t("tabs.camera")} />
+        <If when={cameraLink()} else={<PageTitle title={t("tabs.camera")} />}>
+          {(link) => <PageTitle title={link().info.model} detail={linkDetail(link())} />}
+        </If>
         <View class="gap-6 pt-2">
           {/* 引导按上次的连接方式打开，要等设置读好 */}
           <If when={cameraLink()} else={<If when={booted()}><ConnectGuide /></If>}>
