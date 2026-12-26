@@ -17,8 +17,6 @@ tokio = { version = "1", features = ["macros", "sync"] }
 zune-jpeg = "0.5"
 
 [dev-dependencies]
-nsh-engine = { version = "0.10.1", default-features = false }
-nsh-testing = { version = "0.10.1", default-features = false }
 tokio = { version = "1", features = ["rt", "time"] }
 
 # 模拟相机启动时要缩放和压缩整批图片，不优化会等很久。
