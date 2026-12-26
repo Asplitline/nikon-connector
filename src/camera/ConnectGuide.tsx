@@ -17,6 +17,7 @@ import { Segmented } from "../ui/Segmented";
 import { Spinner } from "../ui/Spinner";
 import { Step } from "../ui/Step";
 import { TextField } from "../ui/TextField";
+import { titleWidth } from "../ui/titleWidth";
 import {
   connection,
   connectUsb,
@@ -48,6 +49,9 @@ const mayNeedSettings = ({ code, via }: LinkFailure) =>
 /** 一步步带用户连上相机。 */
 export function ConnectGuide() {
   const via = signal<LinkKind>(settings().camera?.link ?? "wifi");
+  const addressChanged = () => settings().address !== CAMERA_ADDRESS;
+  const startsAdvanced = addressChanged();
+  const advanced = signal(startsAdvanced);
   const appear = createMotion({ enter: "fadeIn", duration: MOTION.base });
   effect(() => {
     if (via() === "usb") untracked(watchCable);
@@ -68,7 +72,14 @@ export function ConnectGuide() {
         <WifiSteps />
       </If>
       <If when={via() === "wifi" || Cameras.usbAvailable()}>
-        <ConnectStatus via={via()} />
+        <ConnectStatus
+          via={via()}
+          onAdvanced={via() === "wifi" && !startsAdvanced ? () => advanced.set(true) : undefined}
+          advanced={advanced()}
+        />
+      </If>
+      <If when={via() === "wifi" && advanced()}>
+        <CameraAddress changed={addressChanged()} />
       </If>
       <Button
         variant="plain"
@@ -79,9 +90,6 @@ export function ConnectGuide() {
           openTab("photos");
         }}
       />
-      <If when={via() === "wifi"}>
-        <Advanced />
-      </If>
     </View>
   );
 }
@@ -127,7 +135,13 @@ function CableSteps() {
 }
 
 /** 现在在做什么；没成的话是为什么、怎么办。 */
-function ConnectStatus(props: { via: LinkKind }) {
+function ConnectStatus(props: {
+  via: LinkKind;
+  /** 打开「高级」。一进来就开着，或者没有可改的，就不给。 */
+  onAdvanced?: () => void;
+  /** 「高级」已经打开：按钮看不见，但位置留着，不然标题重新折行，下面的「连接」会跟着动。 */
+  advanced: boolean;
+}) {
   const busy = () => connection().phase === "connecting";
   const failure = (): LinkFailure | null => {
     const now = connection();
@@ -144,14 +158,27 @@ function ConnectStatus(props: { via: LinkKind }) {
   return (
     <Card class="gap-3">
       <View accessibilityLiveRegion="polite" class="gap-1">
-        <View class="flex-row items-center gap-2.5">
-          <If when={busy()}>
-            <Spinner />
+        <View class="flex-row flex-wrap items-center gap-x-3">
+          <View class="flex-1 flex-row items-center gap-2.5" style={{ minWidth: titleWidth() }}>
+            <If when={busy()}>
+              <Spinner />
+            </If>
+            <If when={failure()}>
+              <Icon src={alert} size={20} color="destructive" />
+            </If>
+            <Text class="flex-1 text-lg font-medium text-foreground">{title()}</Text>
+          </View>
+          <If when={props.onAdvanced}>
+            {(open) => (
+              <View
+                accessibilityElementsHidden={props.advanced}
+                importantForAccessibility={props.advanced ? "no-hide-descendants" : "auto"}
+                class={`-my-2 ms-auto -me-4 ${props.advanced ? "opacity-0" : ""}`}
+              >
+                <Button variant="plain" size="sm" label={t("connect.advanced")} onPress={() => open()()} disabled={props.advanced} />
+              </View>
+            )}
           </If>
-          <If when={failure()}>
-            <Icon src={alert} size={20} color="destructive" />
-          </If>
-          <Text class="flex-1 text-lg font-medium text-foreground">{title()}</Text>
         </View>
         <If when={failure()}>
           {(failed) => <Text class="text-base text-muted-foreground">{remedy(failed())}</Text>}
@@ -172,11 +199,9 @@ function ConnectStatus(props: { via: LinkKind }) {
 }
 
 /** 相机和手机连在同一个路由器上时，要自己填地址。 */
-function Advanced() {
-  const changed = () => settings().address !== CAMERA_ADDRESS;
-  const open = signal(changed());
+function CameraAddress(props: { changed: boolean }) {
   return (
-    <If when={open()} else={<Button variant="plain" size="sm" label={t("connect.advanced")} onPress={() => open.set(true)} class="self-center" />}>
+    <>
       <Group footer={t("connect.addressNote")}>
         <TextField
           label={t("connect.address")}
@@ -188,7 +213,7 @@ function Advanced() {
           onSubmit={() => void connectWifi()}
         />
       </Group>
-      <If when={changed()}>
+      <If when={props.changed}>
         <Button
           variant="plain"
           size="sm"
@@ -197,6 +222,6 @@ function Advanced() {
           class="self-center"
         />
       </If>
-    </If>
+    </>
   );
 }

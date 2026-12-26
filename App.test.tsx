@@ -48,3 +48,11 @@ test("android: 批量选用后能撤销", async () => {
   await app.waitFor("label:/照片 DSC_0427.*已选用/", { state: "gone" });
   expect(app.shows("label:/照片 DSC_0428.*已选用/")).toBe(false);
 });
+
+test("android: 一张都没选用时，统计不逐行写选用率", async () => {
+  const app = await openDemo("android");
+  await app.press("label:拍摄统计");
+  await app.waitFor("text:还没有选用的照片");
+  await app.waitFor("text:/NIKKOR Z 85mm/");
+  expect(app.shows("text:/选用 0%/")).toBe(false);
+});

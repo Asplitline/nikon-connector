@@ -1,4 +1,4 @@
-import { colorScheme, effect, type JSX, signal, View } from "nsh";
+import { colorScheme, effect, type JSX, platform, setColorScheme, signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import { NavPage } from "nsh/base";
 import { Screen } from "device-kit";
@@ -10,6 +10,16 @@ import { StageBar } from "./StageBar";
 
 /** 正显示着几个黑底页面。从取景能再打开看图，关掉上面那个，下面还是黑的。 */
 let showing = 0;
+
+/** 几个黑底页面正要求深色外观。 */
+let darkened = 0;
+
+/** iOS 的系统菜单跟着应用的外观走，浅色的压在黑底上会发灰。NSH 0.10 只能整个应用一起换。 */
+function darken(by: 1 | -1): void {
+  darkened += by;
+  // 它会改 `colorScheme`，不能写在 effect 里。微任务还在同一帧，下面那页不会闪
+  queueMicrotask(() => setColorScheme(darkened > 0 ? "dark" : "system"));
+}
 
 /** 看图和取景的全屏黑底页面：没有导航栏和标签栏，返回键浮在左上角，两种外观下都一样。 */
 export function StagePage(props: {
@@ -24,6 +34,8 @@ export function StagePage(props: {
   bare?: boolean;
   /** 和返回键排在一行的东西。 */
   bar?: JSX.Element;
+  /** 转场结束，完全盖住了下面那页。 */
+  onCovered?: () => void;
   onBack: () => void;
   children: JSX.Element;
 }) {
@@ -36,6 +48,14 @@ export function StagePage(props: {
       showing -= 1;
       Screen.lightNavigationIcons(dark || showing > 0);
     };
+  });
+
+  // 转场时看得到下面那页，它要保持原来的外观，所以只在完全盖住它时才换
+  const covering = signal(false);
+  effect(() => {
+    if (platform.os !== "ios" || !props.visible || !covering()) return;
+    darken(1);
+    return () => darken(-1);
   });
 
   // NSH 0.10 的 pop() 在 iOS 上要等动画完了，才把藏着的导航栏和标签栏放回来，下面那页会跟着跳一下。
@@ -64,6 +84,14 @@ export function StagePage(props: {
       // NSH 0.10 没有单独的开关，撤掉转场才关得掉下滑；点返回时（`header`）放回来，照样缩回去
       ios={{ zoomTransition: props.zoomed && !header() ? undefined : props.from }}
       statusBar={{ foreground: props.visible ? "light" : "auto", hidden: props.visible && props.bare, animated: true }}
+      onTransitionStart={({ closing }) => {
+        if (closing) covering.set(false);
+      }}
+      onTransitionEnd={({ closing }) => {
+        covering.set(!closing);
+        if (!closing) props.onCovered?.();
+      }}
+      onGestureCancel={() => covering.set(true)}
       class="flex-1 bg-stage"
     >
       {props.children}

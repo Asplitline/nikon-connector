@@ -17,10 +17,12 @@ import { Button } from "../ui/Button";
 import { behindBar, PAGE_FADE } from "../ui/edges";
 import { IconButton } from "../ui/IconButton";
 import { moreIcon } from "../ui/icons";
+import { createLargeTitle } from "../ui/largeTitle";
 import { headerMenu } from "../ui/menu";
 import { MenuIconButton } from "../ui/MenuIconButton";
 import { Page } from "../ui/Page";
 import { Skeleton } from "../ui/Skeleton";
+import { titleWidth } from "../ui/titleWidth";
 import { starsLabel } from "./actions";
 import {
   currentFormatFilter,
@@ -79,10 +81,12 @@ export function LibraryScreen() {
   const openStats = () => openPage({ page: "stats" });
   const toggleAll = () => toggleGroup(visiblePhotos());
   const nothing = () => visiblePhotos().length === 0;
+  const largeTitle = createLargeTitle();
   return (
     <Page
       title={title()}
       tabBar={bottomBar()}
+      largeTitle={largeTitle.shown()}
       leftItems={
         selecting()
           ? [{ label: selectLabel(visiblePhotos()), disabled: nothing(), onPress: toggleAll }]
@@ -127,13 +131,13 @@ export function LibraryScreen() {
         </If>
       }
     >
-      <PhotoGrid />
+      <PhotoGrid largeTitle={largeTitle} />
       <SelectionBar />
     </Page>
   );
 }
 
-function PhotoGrid() {
+function PhotoGrid(props: { largeTitle: ReturnType<typeof createLargeTitle> }) {
   const gap = token("grid-gap");
   const edge = ANDROID ? gap : 0;
   const width = () => windowSize().width - safeArea().left - safeArea().right - edge * 2;
@@ -168,7 +172,7 @@ function PhotoGrid() {
     if (now === before) return;
     before = now;
     // 换了一批照片，从头看起。iOS 大标题页的最顶上是负数，会夹到边界
-    list.scrollToOffset({ offset: -1000 });
+    props.largeTitle.toTop(() => list.scrollToOffset({ offset: -1000, animated: false }));
     void fade.play("fadeIn", { duration: MOTION.base });
   });
 
@@ -185,6 +189,7 @@ function PhotoGrid() {
     <List
       ref={list}
       testID="photo-grid"
+      {...props.largeTitle.scrollProps}
       each={rows()}
       keyExtractor={(row) => row.key}
       estimatedItemSize={size() + gap}
@@ -236,9 +241,9 @@ function GroupHeader(props: { row: GridRow }) {
     return group ? formatDay(group) : t("library.noDate");
   };
   return (
-    <View class="flex-row items-center justify-between gap-3 py-1 ps-4 pe-1" style={{ minHeight: HEADER_HEIGHT }}>
-      <View class="shrink flex-row items-baseline gap-2">
-        <Text role="header" class="shrink truncate text-lg font-semibold text-foreground">
+    <View class="flex-row flex-wrap items-center gap-x-3 py-1 ps-4 pe-1" style={{ minHeight: HEADER_HEIGHT }}>
+      <View class="flex-1 flex-row flex-wrap items-baseline gap-x-2" style={{ minWidth: titleWidth() }}>
+        <Text role="header" class="shrink text-lg font-semibold text-foreground">
           {name()}
         </Text>
         <Text class="text-base tabular-nums text-muted-foreground">
@@ -246,7 +251,13 @@ function GroupHeader(props: { row: GridRow }) {
         </Text>
       </View>
       <If when={selected() !== null}>
-        <Button variant="plain" size="sm" label={selectLabel(props.row.photos)} onPress={() => toggleGroup(props.row.photos)} />
+        <Button
+          variant="plain"
+          size="sm"
+          label={selectLabel(props.row.photos)}
+          onPress={() => toggleGroup(props.row.photos)}
+          class="ms-auto"
+        />
       </If>
     </View>
   );

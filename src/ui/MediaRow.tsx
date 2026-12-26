@@ -9,6 +9,9 @@ import { ProgressBar } from "./ProgressBar";
 const corners = (first: boolean, last: boolean) =>
   `${first ? "rounded-t-(--radius-card)" : "rounded-t-(--radius-seam)"} ${last ? "rounded-b-(--radius-card)" : "rounded-b-(--radius-seam)"}`;
 
+/** 一行放不下文件名时，在后缀前换行，不把后缀断成两截。 */
+const breakBeforeExtension = (name: string) => name.replace(/\.(?=[^.]+$)/, "\u200B.");
+
 /** 长列表里带小图的一行。长列表没有容器能裁圆角，所以要告诉它是不是一组的首尾。 */
 export function MediaRow(props: {
   image: string | ImageAsset | null;
@@ -60,7 +63,7 @@ export function MediaRow(props: {
             </If>
           </View>
           <View class="min-w-0 flex-1 gap-0.5">
-            <Text class="truncate text-lg text-foreground">{props.title}</Text>
+            <Text class="text-lg text-foreground">{breakBeforeExtension(props.title)}</Text>
             <Text class={`text-sm tabular-nums ${props.failed ? "text-destructive" : "text-muted-foreground"}`}>
               {props.detail}
             </Text>

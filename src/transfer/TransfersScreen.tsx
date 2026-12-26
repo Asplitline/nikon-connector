@@ -139,7 +139,8 @@ function SectionTitle(props: { section: Section }) {
   return (
     <View class="min-h-(--hit) flex-row items-center justify-between gap-3 pb-1.5 pt-4">
       <GroupTitle class="shrink">{title()}</GroupTitle>
-      <If when={props.section === "failed" && retryable().length > 0}>
+      {/* 只有一张时，那一行自己有「重试」 */}
+      <If when={props.section === "failed" && retryable().length > 1}>
         <Button
           variant="plain"
           size="sm"

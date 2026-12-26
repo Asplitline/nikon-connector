@@ -19,10 +19,10 @@ export function PhotoInfoSheet(props: { photo: Photo; open: boolean; onClose: ()
     <BottomSheet open={props.open} title={t("details.title")} onClose={props.onClose}>
       {/* 拍摄参数会晚一点读到，排在备注上面的话，正在写的输入框会被顶走 */}
       <CommentGroup photo={props.photo} />
-      <FileGroup photo={props.photo} />
       <If when={!isVideo(props.photo)}>
         <ExposureGroup photo={props.photo} />
       </If>
+      <FileGroup photo={props.photo} />
     </BottomSheet>
   );
 }
@@ -45,17 +45,17 @@ function FileGroup(props: { photo: Photo }) {
   );
 }
 
-/** 读得到的参数，一项一行。 */
+/** 读得到的参数，一项一行。最常看的排前面，面板半开时就看得到。 */
 function exposureRows(info: ShootingInfo): { title: string; value: string }[] {
   const row = <T,>(title: string, value: T | null | undefined, format: (value: T) => string) =>
     value == null ? [] : [{ title, value: format(value) }];
   return [
-    ...row(t("details.lens"), info.lens, String),
-    ...row(t("details.focalLength"), info.focalLength, formatFocal),
     ...row(t("details.aperture"), info.aperture, formatAperture),
     ...row(t("details.shutter"), info.shutter, formatShutter),
     ...row(t("details.iso"), info.iso, String),
     ...row(t("details.bias"), info.exposureBias, formatBias),
+    ...row(t("details.focalLength"), info.focalLength, formatFocal),
+    ...row(t("details.lens"), info.lens, String),
   ];
 }
 

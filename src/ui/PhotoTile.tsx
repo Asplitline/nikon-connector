@@ -5,6 +5,9 @@ import { Icon } from "./Icon";
 import { FOCUS, imageRipple } from "./press";
 import { Skeleton } from "./Skeleton";
 
+/** 选中的照片缩到多小，角标跟着一起缩，不伸到照片外面。 */
+const CHOSEN_SCALE = "scale-[0.88]";
+
 /** 网格里的一格照片：占位、缩略图、角标，多选时带一个勾。 */
 export function PhotoTile(props: {
   /** 读屏念的整句话，角标说的事也要在里面。 */
@@ -53,12 +56,12 @@ export function PhotoTile(props: {
         sharedElement={props.sharedElement}
         accessible={false}
         fadeDuration={MOTION.base}
-        class={`absolute inset-0 object-cover transition duration-200 ${props.chosen ? "scale-[0.88] rounded-lg" : ""} ${props.dimmed ? "opacity-45" : ""}`}
+        class={`absolute inset-0 object-cover transition duration-200 ${props.chosen ? `${CHOSEN_SCALE} rounded-lg` : ""} ${props.dimmed ? "opacity-45" : ""}`}
       />
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        class="absolute inset-0"
+        class={`absolute inset-0 transition duration-200 ${props.chosen ? CHOSEN_SCALE : ""}`}
         style={{ pointerEvents: "none" }}
       >
         {props.children}

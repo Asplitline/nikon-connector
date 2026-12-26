@@ -1,10 +1,11 @@
-import { fontScale, type ImageAsset, type JSX, pixelRatio, Text, View } from "nsh";
+import { type ImageAsset, type JSX, pixelRatio, Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import check from "../../assets/icons/check.svg";
 import chevron from "../../assets/icons/chevron-right.svg";
 import { ANDROID, type ColorToken } from "../theme";
 import { Icon } from "./Icon";
 import { FOCUS, ripple } from "./press";
+import { titleWidth } from "./titleWidth";
 
 /** 一个物理像素，和系统的分隔线一样细。 */
 const hairline = () => 1 / pixelRatio();
@@ -73,8 +74,6 @@ export function Card(props: { class?: string; children: JSX.Element }) {
 }
 
 function RowBody(props: RowProps) {
-  // 标题至少占三成，字越大占得越多；剩下的地方放不下右边的值，值就换到下一行
-  const titleWidth = () => `${Math.min(100, 30 * fontScale())}%` as const;
   // 不能点时不淡化底色，不然和上下两行接不上；`detail` 常写着为什么不能点，也留着看清
   const dim = () => (props.disabled ? "opacity-45" : "");
   return (

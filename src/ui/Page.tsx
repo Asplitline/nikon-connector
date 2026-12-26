@@ -9,6 +9,8 @@ export function Page(props: {
   title: string;
   /** 标签栏多高，含底部安全区。一级页面才给，iOS 用大标题；不给就是二级页面。 */
   tabBar?: number;
+  /** 一级页面在 iOS 上的大标题，默认开；给 `createLargeTitle` 的 `shown`。 */
+  largeTitle?: boolean;
   /** 分组列表页的底色。 */
   grouped?: boolean;
   /** iOS 导航栏两边的系统按钮。 */
@@ -39,7 +41,7 @@ export function Page(props: {
     <NavPage
       title={props.title}
       hidesBottomBarWhenPushed={!root()}
-      headerLargeTitle={root()}
+      headerLargeTitle={root() && props.largeTitle !== false}
       headerStyle={{ color: token("foreground"), tintColor: token("primary") }}
       ios={{ headerLeftItems: props.leftItems, headerRightItems: props.rightItems }}
       class={props.grouped ? "bg-grouped" : "bg-background"}

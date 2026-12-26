@@ -10,7 +10,7 @@ import { photos, verifiedLink } from "../library/library";
 import { marks } from "../library/marks";
 import { measure, measuring, shootingInfoOf } from "../library/shootingInfo";
 import { Chip, ChipRow } from "../ui/Chip";
-import { behindBar, PAGE_FADE } from "../ui/edges";
+import { behindBar, FADE, PAGE_FADE } from "../ui/edges";
 import { EmptyState } from "../ui/EmptyState";
 import { Group, GroupCell, Row } from "../ui/List";
 import { Meter } from "../ui/Meter";
@@ -20,7 +20,6 @@ const DIMENSIONS: readonly Dimension[] = ["lens", "focalLength", "aperture", "sh
 const STARS = [5, 4, 3, 2, 1, 0];
 
 const photoCount = (count: number) => t("library.count", { count: formatCount(count) });
-const pickedShare = (bucket: Bucket) => t("stats.picked", { rate: formatPercent(pickRate(bucket)) });
 
 /** 这次哪类照片选用得多。 */
 export function StatsScreen() {
@@ -31,6 +30,10 @@ export function StatsScreen() {
     const all = photos();
     if (link) return untracked(() => measure(link, all));
   });
+
+  /** 一张都没选用时，开头那句已经说了，不再每行写一遍 0%。 */
+  const pickedShare = (bucket: Bucket) =>
+    stats().picked > 0 ? [t("stats.picked", { rate: formatPercent(pickRate(bucket)) })] : [];
 
   const range = () => {
     const { from, to, total } = stats();
@@ -66,7 +69,7 @@ export function StatsScreen() {
           class="flex-1"
           contentClass="w-full max-w-xl gap-6 self-center px-4 pt-4"
           contentStyle={{ paddingBottom: behindBar(safeArea().bottom) + 24 }}
-          fadingEdgeLength={PAGE_FADE}
+          fadingEdgeLength={{ start: FADE, end: PAGE_FADE }}
         >
           <View class="gap-1 px-4">
             <Text role="header" class="text-2xl font-semibold text-foreground">
@@ -84,6 +87,8 @@ export function StatsScreen() {
                     label={starsLabel(stars())}
                     values={[photoCount(stats().ratings[stars()])]}
                     length={stats().ratings[stars()] / mostStars()}
+                    // 没打星的往往最多，不用强调色，免得盖过打了星的
+                    share={stars() === 0 ? 0 : undefined}
                     order={index()}
                   />
                 )}
@@ -109,7 +114,7 @@ export function StatsScreen() {
                   {(bucket, index) => (
                     <Meter
                       label={bucket().label}
-                      values={[pickedShare(bucket()), photoCount(bucket().total)]}
+                      values={[...pickedShare(bucket()), photoCount(bucket().total)]}
                       length={bucket().total / longest()}
                       share={pickRate(bucket())}
                       order={index()}
@@ -125,7 +130,7 @@ export function StatsScreen() {
                 {(item) => (
                   <Row
                     title={item().title}
-                    detail={`${item().detail} · ${pickedShare(item().bucket)}`}
+                    detail={[item().detail, ...pickedShare(item().bucket)].join(" · ")}
                     value={photoCount(item().bucket.total)}
                   />
                 )}

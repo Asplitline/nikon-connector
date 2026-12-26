@@ -202,6 +202,7 @@ function Progresses() {
           <Meter label="NIKKOR Z 180-600mm f/5.6-6.3 VR" values={["128 张", "18%"]} length={1} share={0.18} order={0} />
           <Meter label="NIKKOR Z 24-120mm f/4 S" values={["64 张", "50%"]} length={0.5} share={0.5} order={1} />
           <Meter label="不分选没选的" values={["12"]} length={0.1} order={2} />
+          <Meter label="一条都不强调的" values={["8"]} length={0.06} share={0} order={3} />
         </Card>
       </View>
       <View class="gap-2">
@@ -253,7 +254,9 @@ function Photos() {
         <Badge class="absolute end-1 top-1" icon={close} color="stage-destructive" />
       </PhotoTile>
       <PhotoTile {...tile} label="多选，没选中" image={fjord} loading={false} chosen={false} />
-      <PhotoTile {...tile} label="多选，选中" image={fjord} loading={false} chosen />
+      <PhotoTile {...tile} label="多选，选中，有角标" image={fjord} loading={false} chosen>
+        <Badge class="absolute bottom-1 start-1" icon={star} color="stage-primary" text="5" />
+      </PhotoTile>
       <HoldMenu sections={MENU} trigger={<PhotoTile {...tile} label="长按出菜单" image={bear} loading={false} />} />
     </Samples>
   );

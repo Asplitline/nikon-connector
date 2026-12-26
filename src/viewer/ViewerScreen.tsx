@@ -58,7 +58,14 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
     gone();
     return false;
   });
-  const showsInfo = signal(untracked(() => props.showsInfo));
+  const showsInfo = signal(false);
+  /** 带着参数打开的，等这一页铺满再开：早了面板还是下面那页的浅色，铺满后会跳成深色。 */
+  let opensInfo = untracked(() => props.showsInfo);
+  const onCovered = () => {
+    if (!opensInfo) return;
+    opensInfo = false;
+    showsInfo.set(true);
+  };
 
   const show = (index: number) =>
     batch(() => {
@@ -102,6 +109,7 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
       zoomed={zoomed()}
       bare={!shown()}
       bar={<If when={photo()}>{(now) => <TopBar photo={now()} index={at()} total={order.length} />}</If>}
+      onCovered={onCovered}
       onBack={props.onBack}
     >
       <View
@@ -235,7 +243,7 @@ function Toolbar(props: { photo: Photo; onInfo: () => void }) {
   const isSaved = () => savedPhotoIds().has(props.photo.id);
   return (
     <View
-      class={`flex-row ${isWide() ? "gap-3" : "w-full max-w-md justify-between px-2"}`}
+      class={`flex-row ${isWide() ? "gap-3" : "w-full max-w-md justify-between"}`}
       style={{ pointerEvents: "box-none" }}
     >
       <Floating stage>
