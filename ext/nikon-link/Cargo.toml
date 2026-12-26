@@ -1,0 +1,27 @@
+[package]
+name = "nikon-link"
+version = "0.2.0"
+edition = "2024"
+publish = false
+description = "尼康相机连接：PTP/IP 与 USB 上的会话、照片读取、下载、星级备注写回、取景和快门"
+
+[workspace]
+
+[dependencies]
+device-kit = { path = "../device-kit" }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+log = "0.4"
+nsh-core = "0.10.1"
+socket2 = "0.6"
+tokio = { version = "1", features = ["macros", "sync"] }
+zune-jpeg = "0.5"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "time"] }
+
+# 模拟相机启动时要缩放和压缩整批图片，不优化会等很久。
+[profile.dev.package]
+nikon-link.opt-level = 1
+image.opt-level = 3
+zune-core.opt-level = 3
+zune-jpeg.opt-level = 3

@@ -1,0 +1,105 @@
+import { type Accessor, effect, signal } from "nsh";
+import { type CameraFile, MediaCache } from "nikon-link";
+import { cameraLink } from "../camera/connection";
+import { demoImage } from "../camera/demo";
+import { BUSY_PAUSE_MS, type ImageKind, linkCode, type PhotoImage } from "../camera/link";
+import { trimCacheSoon } from "./cache";
+import { verifiedLink } from "./library";
+
+type Want = () => Promise<void>;
+
+/** 一条取图的队，同时问相机要 `atOnce` 张。 */
+function createLane(atOnce: number) {
+  // 从末尾取：最近想看的先取。滑走的还没开始就撤掉，快速滚动时不会攒下一长串没人要的请求
+  const wants: Want[] = [];
+  let running = 0;
+  const pump = () => {
+    while (running < atOnce) {
+      const next = wants.pop();
+      if (!next) return;
+      running += 1;
+      next().finally(() => {
+        running -= 1;
+        pump();
+      });
+    }
+  };
+  /** 排上队，返回撤掉它的函数。`ahead` 是提前备着的，别的都取完才轮到。 */
+  return (want: Want, ahead: boolean): (() => void) => {
+    if (ahead) wants.unshift(want);
+    else wants.push(want);
+    pump();
+    return () => {
+      const at = wants.indexOf(want);
+      if (at >= 0) wants.splice(at, 1);
+    };
+  };
+}
+
+// 相机一次只处理一个请求，多排一张缩略图只是为了不空等
+const thumbnails = createLane(2);
+// 大图另排一队，点开照片不用等网格里的缩略图。一次只要一张，正在看的才插得到最前面
+const larger = createLane(1);
+
+/** 已经在手机上的图。双卡的两份标识一样、大小可能不同，全尺寸的要按大小分开找。 */
+export const cachedImage = (kind: ImageKind, file: CameraFile): PhotoImage | null =>
+  demoImage(file.key) ??
+  (kind === "fullImage" ? MediaCache.fullImage(file.key, file.bytes) : MediaCache[kind](file.key));
+
+export interface LoadedImage {
+  image: PhotoImage | null;
+  /** 相机连着，图还没到。 */
+  loading: boolean;
+  /** 问相机要过，拿不到。 */
+  failed: boolean;
+}
+
+/**
+ * 跟着 `file` 走的一张图：手机上有就直接用，没有就问相机要。
+ * `file` 换了之后，旧的图立刻不算数，格子被回收时不会闪出上一张。
+ * `ahead` 为真时只是提前备着，让正在看的先取。
+ */
+export function photoImage(kind: ImageKind, file: () => CameraFile | null, ahead = () => false): Accessor<LoadedImage> {
+  /** 问相机要来的结果，`image` 是 `null` 就是没要到。 */
+  const answer = signal<{ file: CameraFile; image: PhotoImage | null } | null>(null);
+  const attempt = signal(0);
+  effect(() => {
+    attempt();
+    const target = file();
+    const link = verifiedLink();
+    if (!target || !link || cachedImage(kind, target)) return;
+    let current = true;
+    let retry: number | undefined;
+    const enqueue = kind === "thumbnail" ? thumbnails : larger;
+    const cancel = enqueue(async () => {
+      try {
+        const image = await link[kind](target.handle, target.key);
+        if (kind !== "thumbnail") trimCacheSoon();
+        if (current) answer.set({ file: target, image });
+      } catch (error) {
+        const code = linkCode(error);
+        if (code === null) throw error;
+        // 断线和换卡不算这张图的错，重新核对好会再试；相机忙就过一会儿再要
+        if (!current || code === "CAMERA_LOST" || code === "CANCELLED") return;
+        if (code === "CAMERA_BUSY") retry = setTimeout(() => attempt.update((count) => count + 1), BUSY_PAUSE_MS);
+        else answer.set({ file: target, image: null });
+      }
+    }, ahead());
+    return () => {
+      current = false;
+      clearTimeout(retry);
+      cancel();
+    };
+  });
+  return () => {
+    const target = file();
+    if (!target) return { image: null, loading: false, failed: false };
+    const got = answer();
+    // 双卡的两份标识一样，要连大小一起认，不然大的那份到了还在显示小的
+    if (got?.file.key === target.key && got.file.bytes === target.bytes) {
+      return { image: got.image, loading: false, failed: got.image === null };
+    }
+    const image = cachedImage(kind, target);
+    return { image, loading: image === null && cameraLink() !== null, failed: false };
+  };
+}

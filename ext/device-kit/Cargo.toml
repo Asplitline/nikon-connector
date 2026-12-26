@@ -1,0 +1,85 @@
+[package]
+name = "device-kit"
+version = "0.2.0"
+edition = "2024"
+publish = false
+description = "手机系统能力：写入相册、屏幕常亮、USB 相机通道、绑定 Wi-Fi 网络"
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.10.1"
+log = "0.4"
+socket2 = "0.6"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGImage"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSData",
+  "NSDate",
+  "NSDateFormatter",
+  "NSDictionary",
+  "NSError",
+  "NSFormatter",
+  "NSLocale",
+  "NSNotification",
+  "NSString",
+  "NSURL",
+] }
+objc2-image-capture-core = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-core-graphics",
+  "ICCameraDevice",
+  "ICCameraItem",
+  "ICDevice",
+  "ICDeviceBrowser",
+] }
+objc2-photos = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "dispatch2",
+  "PHAssetChangeRequest",
+  "PHAssetCreationRequest",
+  "PHChangeRequest",
+  "PHError",
+  "PHObject",
+  "PHPhotoLibrary",
+  "PhotosTypes",
+] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "UIApplication",
+  "UIResponder",
+] }
+tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+ndk-context = "0.1.1"
+nsh-platform-android = "0.10.1"
+
+# 这里是没有对应语言时的兜底，和应用一样用英文。
+[package.metadata.nsh.ios.infoPlist]
+NSPhotoLibraryAddUsageDescription = "Saves the photos and videos you choose from your camera to your photo library."
+# ImageCaptureCore 控制 USB 相机时，系统用的是「相机」这一项权限。
+NSCameraUsageDescription = "Connects to your Nikon camera over USB to browse and transfer its photos."
+
+[package.metadata.nsh.ios.infoPlistStrings.zh-Hans]
+NSPhotoLibraryAddUsageDescription = "把你选中的照片和视频从相机存进系统相册。"
+NSCameraUsageDescription = "通过 USB 线连接你的尼康相机，读取和传输里面的照片。"
+
+[package.metadata.nsh.ios.infoPlistStrings.en]
+NSPhotoLibraryAddUsageDescription = "Saves the photos and videos you choose from your camera to your photo library."
+NSCameraUsageDescription = "Connects to your Nikon camera over USB to browse and transfer its photos."
+
+[package.metadata.nsh.android]
+permissions = ["ACCESS_NETWORK_STATE"]
+# nsh 的元数据写不了 maxSdkVersion 和 uses-feature，只能由库清单带进去；
+# 改 android/AndroidManifest.xml 后运行 android/pack.sh 重新打包。
+libraries = ["android/device-kit-manifest.aar"]

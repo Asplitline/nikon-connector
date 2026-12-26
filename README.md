@@ -1,88 +1,77 @@
 # Nikon Connector
 
-A macOS desktop app for reviewing Nikon Z6III camera-card photos, applying
-0-5 star ratings, and shipping signed release builds through GitHub Releases.
+An iOS and Android app for picking the shots worth keeping while they are still
+on the camera. Connect a Nikon Z6III over Wi-Fi or a cable, swipe through the
+card, rate, and save only what you picked to your phone.
+
+Built with [Native Shell](https://nsh.dev) (NSH) 0.10: the app is written in TSX
+and rendered through each platform's own views, with two small Rust extensions
+for the camera protocol and the system features TSX cannot reach.
 
 ## Features
 
-- Detects connected cameras through a native macOS ImageCaptureCore helper.
-- Shows a photo-first review workspace with keyboard navigation and 0-5 star
-  rating shortcuts.
-- Supports preview zoom controls for fit-to-window, actual size, zoom in, and
-  zoom out.
-- Exposes app version, changelog, update feed, and update actions in the
-  settings panel.
-- Publishes release notes from `CHANGELOG.md` and uploads macOS DMG installers
-  to GitHub Releases.
+- **Connect** over the camera's own Wi-Fi or a USB cable. The app remembers the
+  camera and reconnects when you come back.
+- **Browse** the whole card without importing it. RAW and JPEG of one shot are
+  one photo, grouped by day, with filters and sorting.
+- **Pick** full screen: swipe, zoom to check focus, rate 0–5 stars, pick or
+  reject, read the shooting settings, write a comment.
+- **Save** picks to the system photo library, as JPEG, RAW or both. Transfers
+  queue, resume after a dropped connection, and can be shared from the app.
+- **Keep going offline.** Photos you have seen stay browsable; ratings made away
+  from the camera are written back when it reconnects.
+- **Shoot remotely** with live view, tap to focus, exposure control and shutter.
+- **Review the shoot** by lens, focal length, aperture, shutter speed and ISO.
+- **Use a hardware keyboard** while picking: arrow keys change photos, Return
+  zooms, Space hides the controls, Tab reaches the ratings.
 
-## Stack
+The app never deletes anything from the card.
 
-- Tauri 2 desktop shell
-- React 19, TypeScript, Vite, and Tailwind CSS
-- Rust commands for the app boundary
-- Swift Package Manager helper for macOS camera discovery
-- GitHub Releases plus Tauri updater metadata for distribution
+## Status
+
+Not released yet. The main flows have been run on the iOS simulator and the
+Android emulator against a simulated camera. Nothing has been verified on a real
+Z6III: [TODO.md](TODO.md) lists what is left before a store release, and
+[docs/architecture.md](docs/architecture.md) the camera behavior still assumed.
 
 ## Development
 
-```bash
-bun install
-bun run tauri dev
-```
-
-Use `bun run check` before shipping frontend changes. Keep automated tests
-focused on core behavior and let lint catch broad TypeScript/React issues.
-
-### Connecting a Nikon Z6III
-
-Connect the Z6III with a USB cable, power the camera on, and insert a memory
-card containing the photos to review. Accept any macOS prompts that allow the
-app to access the camera before opening the review workspace.
-
-## Native Camera Helper
-
-The macOS helper lives in `native/macos-camera-helper` and is built separately
-with Swift Package Manager:
+You need the [`nsh` CLI](https://nsh.dev) 0.10.1 and Rust. iOS needs Xcode;
+Android needs the SDK with `platforms;android-35`, build-tools and an NDK
+(`sdkmanager "platforms;android-35" "ndk;27.3.13750724"`).
 
 ```bash
-swift build --package-path native/macos-camera-helper
-swift run --package-path native/macos-camera-helper nikon-camera-helper list-cameras
+rustup target add aarch64-apple-ios-sim aarch64-linux-android
+
+nsh run --target ios        # iOS simulator, with live reload
+nsh run --target android    # Android emulator or device
+nsh check                   # types, copy keys, theme classes
+nsh test                    # app tests, headless
 ```
 
-`list-cameras` uses ImageCaptureCore to enumerate connected cameras. The helper
-also enumerates camera-card photos and caches thumbnails and previews locally
-for the review workspace. Physical-device verification still requires a
-connected Z6III.
+The first run compiles the app's own native host and takes several minutes.
 
-## Releases
+To build installable packages, see [docs/release.md](docs/release.md).
 
-Release metadata is synchronized through the local tag-driven workflow. Tags are
-the release source of truth, and GitHub Release notes are generated from the
-matching section in `CHANGELOG.md`.
+No camera at hand? Open the sample photos from the empty state, or run a
+simulated camera on your computer and point the app at it
+(Camera → Advanced → Camera address):
 
 ```bash
-bun run release:prepare -- 0.2.0
-bun run release:check
-bun run release:tag
-bun run release:publish
+cargo run --manifest-path ext/nikon-link/Cargo.toml --example fake-camera -- \
+  --photos ~/Pictures/samples --count 240
 ```
 
-`release:package` builds a macOS DMG installer at
-`dist/releases/Nikon-Connector-v<version>-macos-aarch64.dmg`. `release:github`
-uploads that installer to the GitHub Release for `v<version>`.
+## Layout
 
-`gh` must be installed and authenticated before publishing:
+| Path | What it holds |
+| --- | --- |
+| `src/` | The app, in TSX: one folder per feature, plus `domain`, `ui` and `theme` |
+| `ext/nikon-link/` | Nikon camera sessions over PTP/IP and USB: listing, previews, resumable downloads, rating write-back, live view |
+| `ext/device-kit/` | Photo library, keep-awake, USB channels, Wi-Fi binding |
+| `locales/` | Chinese and English copy |
+| `DESIGN.md` | Features, screens, tokens and motion for both platforms |
+| `docs/` | Architecture, conventions, product direction, release steps, Z6III protocol research |
 
-```bash
-gh auth login
-```
-
-See `docs/release.md` for version, changelog, tag, packaging, and GitHub
-publishing rules.
-
-## Nikon SDK
-
-Place the official Nikon Remote Module SDK 2.0.0 files for Z6III in
-`src-tauri/vendor/NikonSDK/`. Rating write-back remains disabled until the
-installed SDK's Z6III rating API is identified, linked, and verified on a real
-camera; this is not currently confirmed or enabled.
+Sample photos are credited in [assets/demo/CREDITS.md](assets/demo/CREDITS.md).
+The macOS desktop version lives in the history up to `v0.1.7`.

@@ -1,89 +1,117 @@
-# Nikon Connector Architecture
+# 架构
 
-## Goal
+手机上的尼康选片应用：直连相机，先挑后存。界面和业务是 TSX，跑在 Native Shell（NSH）0.10 上；只有 TSX 做不到的部分用 Rust，写成两个 nshm 扩展。
 
-Build a macOS desktop app for personal Nikon Z6III users to browse all photos
-on the connected camera/card and apply official 0-5 star ratings.
+产品为什么这样取舍见 [product-direction.md](product-direction.md)，界面怎么定的见 [DESIGN.md](../DESIGN.md)。
 
-## Stack
+## 分层
 
-- Tauri 2 desktop shell
-- React 19 + TypeScript + Vite frontend
-- Tailwind CSS for styling
-- Rust commands for native integration
-- macOS ImageCaptureCore helper running as a persistent NDJSON daemon for
-  camera/card enumeration and local thumbnail and preview caching, with mock
-  fallback when the helper is unavailable or reports no cameras. The daemon
-  holds one long-lived browser and camera session so the fixed
-  ImageCaptureCore cost is paid once per app session, not once per request;
-  all camera work is serialized because PTP sessions cannot run concurrently
-- Optional future gphoto2/libgphoto2 PTP backend for Nikon cameras, gated behind
-  `NIKON_CAMERA_BACKEND=gphoto2` until real-device app performance is verified
-- Nikon Remote Module SDK 2.0.0 adapter shell for deferred rating write-back
+```mermaid
+flowchart TD
+  screens["各屏<br/>src/library viewer transfer camera remote stats"] --> stores["状态<br/>connection library marks transfers settings"]
+  screens --> ui["src/ui 组件"]
+  stores --> domain["src/domain 纯函数"]
+  stores --> link["CameraLink 接口"]
+  link --> demo["demoLink 演示照片"]
+  link --> session["ext/nikon-link CameraSession"]
+  session --> wifi["PTP/IP（Wi-Fi）"]
+  session --> usb["PTP over USB"]
+  usb --> kit["ext/device-kit 系统能力"]
+  wifi --> kit
+```
 
-## Milestone 1
+| 目录 | 放什么 |
+|---|---|
+| `src/app` | 根组件、导航、启动时把各个状态接起来（`boot.ts`） |
+| `src/library` `viewer` `transfer` `camera` `remote` `stats` | 一个业务一个目录：界面和它自己的状态放一起 |
+| `src/domain` | 照片、标记、筛选排序、统计、格式化。不碰界面和相机，单测都在这里 |
+| `src/ui` | 应用自己的组件层。各屏只用它，不直接调颜色和尺寸 |
+| `src/theme` | 两端各一份主题 token，名字完全一致 |
+| `src/lib` | 触感、常亮、延迟存盘 |
+| `ext/nikon-link` | 尼康相机会话：发现、列表、取图、参数、断点续传、星级备注写回、取景、对焦、曝光、快门 |
+| `ext/device-kit` | 手机系统能力：写入相册、屏幕常亮、USB 通道、把连接绑定到 Wi-Fi |
 
-The initialized app ships with a realistic mock provider and stable command
-contracts:
+为什么协议在 Rust 里：PTP 是二进制协议，NSH 0.10 的 `net.Socket.write` 只收字符串，0x80 以上的字节会被按 UTF-8 编码，TSX 发不出正确的包。
 
-- `list_cameras`
-- `list_photos`
-- `set_photo_rating`
+## 照片的身份
 
-The frontend already calls these commands through `src/sources/camera/cameraApi.ts`. In a
-browser it falls back to mock data; in Tauri it invokes Rust commands.
+- 一张照片 = 一次快门，RAW 和 JPEG 合成一张。身份由目录、文件名（去掉扩展名）和拍摄时间拼成，尼康拍满 9999 张会从 0001 重数，只看文件名不够。
+- 双卡互为备份时，两份的身份一样，算一张照片。看图和传输用大的那份（副卡可以设成只存一份小的 JPEG），一样大就用先读到的；星级和备注两份都写。
+- 拍 RAW 视频（N-RAW、ProRes RAW）时，相机会同时录一个 1080p 的 MP4。两个合成一段，手机上看的和存的都是 MP4，RAW 要用电脑拷。
+- 几份不是一起读到的，先读到的可能是副卡那份小的，或者 RAW 和 JPEG 里的一个。所以写回和传输都等列表读全才开始，不然会把小图存进相册，或者只写了一份、又被另一份的旧星级盖掉。读全之前点了「存到手机」，只记下照片和想要的格式，读全了再定存哪几个文件。刚拍的照片 RAW 常常比 JPEG 晚几秒到：选了要 RAW、点的时候还没有的，读到了就补上；断过线、没传成又换了格式再点，之前要的也算数。
+- 晚到的一份不能盖掉手机上的标。每张照片都记着，卡上每个文件里上次见到的星级、备注是什么（`Mark.seen`，记在句柄下面）。再读到时和它比：上次和手机上一样、现在不一样，是在机身或电脑上改过、清掉了，手机跟着变；别的以手机为准。在手机上改过的（`Mark.edited`）写到每一份，只是从相机读来的不往别的份上写。两张备份卡轮流插也是这样。
+- 同一个卡槽里换上另一张备份卡，句柄一样，分不出来。这时按卡分开看（`CameraFile.storage`）：记着有标的照片至少 3 张、这张卡上一处都找不到，才认作没写过的卡，标留着，手机上改过的补写过去。所以手机上动过的标全部对完、存好之前，不往相机里写（`marksCompared`）：读到自己刚写进去的，就认不出是空白卡了。没对成时在状态行说原因，让用户下拉重试。
+- 换上的那张备份卡写过一部分标时，还是分不出来，手机跟着插着的卡走：只在另一张卡插着时改的星级会变回去，换回那张卡又会读回来。
+- 存过小的那份、后来又到了大的，可以再存一次。
+- 相机问两遍都读不出来的文件（例如写到一半断过电）跳过，不让它挡住整张卡。跳过之前再问一个读出过的文件，它也答不上来就是相机什么都不肯说，算没读成。
+- `CameraFile.handle` 是相机给的句柄，由卡槽、文件夹号和文件号编成（[airnef](https://github.com/besi/airnef/blob/master/airnefcmd.py) 在 D7200 上的记录，Z6III 还没验证）。换卡、换卡槽、格式化后会指向别的文件，只能在当前连接里用，不能当成照片的标识；换卡、删除和新拍的事件又晚一两秒才问得到。所以写星级和备注之前、取完一个文件或一张大图之后，`nikon-link` 都按 `key` 再问一遍相机，对不上就不写、不留（`NOT_FOUND`）。缩略图和星级一次要很多，不逐个核对：缩略图在听说删除时丢掉重取；星级和上次见到的不一样才核对，对不上就当没读到。
+- `CameraFile.key` 是稳定的键，缓存图片、存标记、断点续传都用它。
+- 重连时抽查老句柄：从所有文件里均匀取 24 个，再加上每张卡最后拍的 8 张。`key` 对不上，或者大小差了一成以上（两张备份卡对调了卡槽），就整张卡重读。
+- 连着的时候拔卡、插卡，旧句柄马上全部作废：`nikon-link` 停掉所有按句柄的请求，直到重新读过句柄列表；`library.ts` 的 `verifiedLink` 在核对完之前是 `null`，传输和写回都跟着它停下再接着来。
 
-## Real-Camera Photo Mapping
+## 连接
 
-PTP or ImageCaptureCore image objects map into `Photo` as follows:
+- 相机热点固定在 `192.168.1.1:15740`。热点没有外网，Android 会把默认网络留在蜂窝，所以套接字要绑定到 Wi-Fi（`device-kit` 的 `network`）。iOS 走本地网络，需要用户允许一次。
+- `src/camera/connection.ts` 是连接状态的唯一来源。每次发起或放弃连接都换一个号，旧的结果回来对不上号就丢掉。
+- 断线后自己找 30 秒。回到前台时再找 10 秒，条件是上次用 Wi-Fi 连过，或者正停在引导的 Wi-Fi 一栏（第一次用、刚从系统设置加入热点回来就是这样）。用户主动断开后不再自动连。
+- 收到明确的拒绝才算「相机没有接受连接」。没应答就断开的接着找：手机上的代理软件会替不在的相机接下连接再断开。相机说忙（多半是还没放开上一次的连接）也接着找。
+- 连上之后相机也会说忙，例如正在录像、连拍后还在写卡。这和「没有」是两回事：照片列表、图、参数、星级、备注和传输都隔 2 秒再问，不会记成「没有」，等的时候在状态行和传输页说明。列表因为别的原因没读成，才让用户下拉重试；这时读到了的照片可以先传。
+- 相机一次只处理一个请求。`nikon-link` 里排队：取景和对焦最先，其次正在看的图，再是缩略图和写回前要对的星级，下载最后；下载按块进行，块之间让路，所以传大文件时看图不卡。
 
-- `id`: stable app id derived from camera id and object handle.
-- `objectHandle`: provider object handle used for follow-up preview/download
-  requests.
-- `storageId`: camera storage id when the provider exposes one.
-- `fileName`, `fileType`, `sizeMb`: object metadata from the camera.
-- `capturedAt`: capture timestamp when available, otherwise import/list time.
-- `previewUrl`, `thumbnailUrl`: local cached asset URLs after preview extraction.
-- `canDownloadOriginal`: whether the app can request the original file.
-- `hasEmbeddedPreview`: whether a camera/object preview is available without RAW
-  decoding.
+## 图片
 
-## Native Integration Status
+| 档 | 从哪来 | 什么时候取 |
+|---|---|---|
+| 缩略图 | 相机的缩略图 | 格子出现在屏幕上 |
+| 预览 | 相机的全高清预览 | 看图时，当前和左右各一张 |
+| 全尺寸 | JPEG 原图或 RAW 内嵌的全尺寸 JPEG | 放大超过 1.5 倍 |
 
-1. Use `nikon-camera-helper` for macOS camera discovery. The Rust provider
-   resolves `NIKON_CAMERA_HELPER` first, then the development helper build at
-   `native/macos-camera-helper/.build/debug/nikon-camera-helper`.
-2. Use ImageCaptureCore to enumerate supported image objects, return camera
-   metadata, and cache thumbnails and previews locally for the frontend.
-3. Keep the Nikon SDK adapter under `src-tauri/src/nikon_sdk/` disabled until
-   a vendor-specific API is needed and verified.
-4. Route `set_photo_rating` through the macOS helper and ImageCaptureCore PTP
-   pass-through. The helper sends MTP `SetObjectPropValue` for object property
-   `Rating` to the selected camera object.
-5. Preserve the TypeScript `Photo` contract so UI code does not change.
-6. Track the gphoto2/PTP backend as an opt-in provider inside the same Tauri app,
-   not as a separate user-facing application. The backend must own one
-   long-lived PTP session and serialize all camera operations because macOS
-   Image Capture services can otherwise claim the USB device and per-command
-   PTP startup costs are high.
+双卡的两份 `key` 相同，全尺寸画面的文件名里带着文件大小，不会拿小的顶替大的。
 
-## Rating Write-Back State
+取回来的图写在系统缓存目录，超过 1 GB 从最久没看的开始清，缩略图最后清；启动时和每次取了大文件之后都会清，刚用过的不动。离线时直接用缓存，没有的说明「连上相机后可看大图」。
 
-Camera-visible rating write-back is implemented through ImageCaptureCore PTP
-pass-through rather than the Nikon SDK. The frontend sends `cameraId`,
-`photoId`, and `rating`; Rust forwards the command to the long-lived macOS
-helper; the helper locates the `ICCameraFile` and sends MTP
-`SetObjectPropValue` for the `Rating` object property. If the camera rejects the
-PTP command, the frontend rolls back the optimistic rating and shows the camera
-error instead of treating the value as locally saved.
+## 标记和写回
 
-No Nikon Z6III USB device is available in this local environment. Discovery,
-camera-card enumeration, thumbnail/preview caching, and PTP rating write-back
-must therefore be verified on hardware before a release can claim real-device
-confirmation.
+- 星级、选用 / 弃用、备注先存在手机上，马上生效。选用 / 弃用只在手机上，相机没有对应的字段。
+- 打开「写回相机」时，星级和备注会排队写回；没连着就记着，连上再写。相机读到的星级不会覆盖手机上还没写回的。
+- 备注没见过相机里那句就先写了的（离线时写的，或者写到一半才读进来），写回前先读一次。相机里另有一句时两句都留着，等用户选，不替用户丢掉哪句；没选完之前，照片页顶上一直有入口。在手机上清掉了备注、又读到一句没见过的，留下相机里那句。
+- 相机不肯写的（例如照片在机身上加了保护），提示一次，这次连接里不再试。按文件算：一份不肯写，别的份照写。读不出备注的文件也不写，里面可能有一句没见过的。
+- 「撤销」只改回选用和弃用，不动这期间从相机读进来的星级。
+- 应用不会删除卡上的任何文件。
 
-## UX Direction
+## 存到手机
 
-The UI follows the `.impeccable.md` context: quiet professional, photo-first,
-with simple Apple Photos-style browsing. The first screen is the usable photo
-review workspace, not a marketing page.
+- 队列在 `src/transfer/transfers.ts`，一次传一个文件，存在 `Storage` 里，重启后接着传。
+- 每条记着照片在哪台相机里，连着别的相机时先等着。卡上的列表没读全之前，不会说哪张「不在卡上」。正要传的那份刚被删掉、另一张卡上还有的，接着传那份。
+- 下载写进缓存目录的半截文件，断了之后从断点续传，传完才写进系统相册。半截文件的名字里带句柄和总长，双卡的两份不会接错。用户取消、手机空间不够时马上删掉。
+- 存好马上落盘，应用这时被结束也不会再存一份。RAW 和视频存好后删掉缓存里的原件。
+- 传的时候保持屏幕常亮。系统会在后台停掉应用，所以锁屏或切走后传输会停，回来自动接着传。
+
+## 存在本机的数据
+
+| 键 | 内容 |
+|---|---|
+| `settings` | 偏好、记住的相机、相机地址、这部手机在相机那边的身份 |
+| `catalog` | 上次那台相机的照片列表，离线时用 |
+| `marks:<序列号>` | 每台相机各自的标记 |
+| `transfers` | 传输队列和历史 |
+| `shooting-info` | 读过的拍摄参数 |
+
+NSH 的 `Storage` 总量上限 5 MB，所以列表、标记和拍摄参数都存成紧凑的数组，拍摄参数只留当前列表里有的。存满时先删 `shooting-info` 和 `catalog`，它们连上相机就能重新读到；标记和传输记录丢了找不回来，还是存不下就告诉用户。
+
+## 还没在真机上验证的
+
+模拟器和测试连的是 `ext/nikon-link/examples/fake-camera.rs`，它按 Z6III 的行为实现 PTP/IP。下面这些需要真相机：
+
+- Wi-Fi 首次连接时机身上的确认步骤。
+- iOS（ImageCaptureCore）和 Android（USB host）的数据线通道，两端都只编译过，容器解析有单测。
+- 星级、备注写回后在机身和 NX Studio 里能不能看到。RAW 和视频读不读得出、写不写得进备注；中文备注写进去再读出来是不是原样，多长会被截短。不是原样的话，重连后手机上的会跟着变成那样，要改成写完读回来对一次。
+- 取景帧率、对焦坐标、全尺寸画面的速度。取景帧头按同代机型的资料解析，Z6III 的整幅尺寸在里面的位置要对一次。
+- 没插卡时机身回的是空列表还是错误码（两种都处理了），拔插卡时会不会主动报告。
+- 双卡都存 JPEG 时，两份的大小和句柄顺序；拔掉其中一张卡再连，另一张卡上文件的句柄变不变。变了的话，在机身上清掉的星级会被补写回去。
+- 在机身上删掉最后拍的一张再拍一张，新的文件号和句柄是不是和删掉的一样，删除和新拍是不是都会报告。机身菜单 d9「文件编号次序」的三种都要测：[手册](https://onlinemanual.nikonimglib.com/z6III/en/csmd_file_number_sequence_244.html)说默认的「开启」接着上次用过的往下数，「关闭」换过卡、「重设」之后却是接着文件夹里最大的数，编号可能重用。重用的话，删完再拍的头一两秒，手机可能把新照片的缩略图、星级当成删掉那张的（那张还有别的文件在卡上时），记错的星级重连后也不会改回来。
+- 刚拍完马上问文件信息，会不会先说没有这个文件（现在问不到就要等下次刷新才出现），拍摄时间会不会过一会儿才补上（那样 `key` 会变：标写不进去；存到手机会先把它从列表里去掉，刷新后才回来）。
+- 录像、连拍写卡时，取图和问文件信息是不是一起说忙。只有后者忙的话，放大看 RAW 会每 2 秒整张重取一次。
+- RAW 视频和它的 MP4，文件名和拍摄时间是不是一样。不一样会显示成两段。
+- 在机身上标成「待删除」的照片，星级读出来是多少（大于 100 的现在当作没有）。
+- 数据线连着时主动断开，系统会不会当成重新插上；会的话应用会自己连回去。
