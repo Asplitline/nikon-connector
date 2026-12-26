@@ -4,13 +4,25 @@ import type { ExposureControl } from "nikon-link";
 // 相机的时间不带时区，按手机本地时间解析，显示出来就是相机上的钟点
 const date = (capturedAt: string) => new Date(capturedAt);
 
+const thisYear = (day: string) => day.slice(0, 4) === String(new Date().getFullYear());
+
 export const formatDay = (day: string) =>
   date(`${day}T00:00:00`).toLocaleDateString(locale(), {
     month: "long",
     day: "numeric",
     weekday: "short",
-    ...(day.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }),
+    ...(thisYear(day) ? {} : { year: "numeric" }),
   });
+
+/** 日期和星期分开写，页头上下两行用。不是今年的带上年份。英文写月份缩写：字放大了还看得到是几号。 */
+export const formatMonthDay = (day: string) =>
+  date(`${day}T00:00:00`).toLocaleDateString(locale(), {
+    month: "short",
+    day: "numeric",
+    ...(thisYear(day) ? {} : { year: "numeric" }),
+  });
+
+export const formatWeekday = (day: string) => date(`${day}T00:00:00`).toLocaleDateString(locale(), { weekday: "short" });
 
 export const formatShortDay = (capturedAt: string) =>
   date(capturedAt).toLocaleDateString(locale(), { month: "numeric", day: "numeric" });

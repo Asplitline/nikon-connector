@@ -3,12 +3,14 @@ import { NavStack } from "nsh/base";
 import { t } from "nsh/i18n";
 import { BackHandler, TabBar } from "nsh/mobile";
 import { CameraScreen } from "../camera/CameraScreen";
-import { connection } from "../camera/connection";
+import { connection, type LinkFailure } from "../camera/connection";
 import { isDemo } from "../camera/demo";
 import { storageFull } from "../lib/persist";
 import { selected } from "../library/browse";
 import { LibraryScreen } from "../library/LibraryScreen";
-import { shareWithFeedback } from "../library/actions";
+import { shareWithFeedback, viewTransfers } from "../library/actions";
+import { filterBarBottom, filterBarLift, FILTER_BAR, tabBarCollapsed } from "../library/scrollState";
+import { photos } from "../library/library";
 import { onWriteBackRefused } from "../library/writeBack";
 import { RemoteScreen } from "../remote/RemoteScreen";
 import { StatsScreen } from "../stats/StatsScreen";
@@ -19,13 +21,11 @@ import { ACTION_BAR } from "../ui/ActionBar";
 import { toast, Toaster } from "../ui/Toast";
 import { ViewerScreen } from "../viewer/ViewerScreen";
 import { boot } from "./boot";
-import { isWide, setTabBarHeight, tabBarHeight } from "./chrome";
+import { isWide, setTabBarHeight, tabBarHeight, viewerBarHeight } from "./chrome";
 import { closePage, currentTab, openTab, type Route, stacks, TABS, topRoute } from "./nav";
 import { tabIcon } from "./tabs";
 
-/** 各页底部操作区的高度，提示要浮在它们上面。 */
-const VIEWER_CONTROLS = 148;
-const VIEWER_CONTROLS_WIDE = 64;
+/** 底部操作区的高度，提示要浮在它们上面。 */
 const REMOTE_CONTROLS = 228;
 const SELECTION_BAR = ACTION_BAR + 8;
 
@@ -51,12 +51,17 @@ function page(route: Route): JSX.Element {
 
 /** 旁白不会自己念变化的文字，连上了、没连上要主动说。Android 靠界面上的 `accessibilityLiveRegion`。 */
 function announceConnection(): void {
+  let said: LinkFailure | null = null;
   effect(() => {
     const now = connection();
-    if (now.phase === "connected") {
+    if (now.phase === "connecting") {
+      if (!now.quiet) announce(t("connect.connecting"));
+    } else if (now.phase === "connected") {
       announce(isDemo(now.link) ? t("camera.demo") : t(`camera.connectedVia.${now.link.info.link}`));
-    } else if (now.phase === "offline" && now.failure) {
-      announce(t(`failure.${now.failure.code}`));
+    } else {
+      // 悄悄重连没成会留着原来的失败，不用再念一遍
+      if (now.failure && now.failure !== said) announce(t(`failure.${now.failure.code}`));
+      said = now.failure;
     }
   });
 }
@@ -87,23 +92,29 @@ export function Root() {
     untracked(() =>
       toast(t("save.recordsFull"), {
         kind: "error",
-        action: { label: t("action.view"), onPress: () => openTab("transfers") },
+        action: viewTransfers(),
       }),
     );
   });
   const selecting = () => selected() !== null && currentTab() === "photos";
+  /** iOS 往下滚照片时，标签栏收成筛选条旁边的圆钮。 */
+  const collapsed = () => !ANDROID && tabBarCollapsed() && currentTab() === "photos";
+  const aboveSafeArea = (height: number) => Math.max(0, height - safeArea().bottom);
   const toastOffset = () => {
     const top = topRoute().page;
-    if (top === "viewer") return isWide() ? VIEWER_CONTROLS_WIDE : VIEWER_CONTROLS;
+    if (top === "viewer") return aboveSafeArea(viewerBarHeight());
     if (top === "remote") return isWide() ? 0 : REMOTE_CONTROLS;
     if (top === "stats") return 0;
-    return selecting() ? SELECTION_BAR : Math.max(0, tabBarHeight() - safeArea().bottom);
+    if (selecting()) return SELECTION_BAR;
+    // iOS 照片页的筛选条在标签栏上面，标签栏收起来时它落到最底下
+    if (!ANDROID && top === "library" && photos().length > 0) return aboveSafeArea(filterBarBottom() + filterBarLift() + FILTER_BAR);
+    return aboveSafeArea(tabBarHeight());
   };
   return (
     <View class="flex-1 bg-background">
       <Each of={TABS} key={(tab) => tab}>
         {(tab) => (
-          // 不用 display: none：那会把页面压成 0 大小，iOS 再显示时大标题页的滚动位置会错开一截
+          // 不用 display: none：那会把页面压成 0 大小，iOS 再显示时滚动位置会错开一截
           <View class="absolute inset-0" style={{ visibility: currentTab() === tab() ? "visible" : "hidden" }}>
             <NavStack state={stacks[tab()]} class="flex-1">
               {page}
@@ -113,7 +124,10 @@ export function Root() {
       </Each>
       <TabBar
         testID="tab-bar"
-        class={`absolute inset-x-0 bottom-0 ${currentTab() === "photos" ? "android:bg-background" : "android:bg-grouped"}`}
+        class={`absolute inset-x-0 bottom-0 ios:transition ios:duration-320 ios:ease-out ${collapsed() ? "translate-y-24 opacity-0" : "translate-y-0 opacity-100"} ${currentTab() === "photos" ? "android:bg-background" : "android:bg-grouped"}`}
+        // `hidden` 只是看不见，多选时还会挡住下面操作条的点击
+        style={{ pointerEvents: collapsed() || selecting() ? "none" : "auto" }}
+        accessibilityElementsHidden={collapsed()}
         items={TABS.map((tab) => ({
           title: t(`tabs.${tab}`),
           icon: tabIcon(tab),

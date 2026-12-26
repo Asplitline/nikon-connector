@@ -1,0 +1,28 @@
+name: 安装 NSH
+description: 装上固定版本的 nsh 和要用的平台组件
+
+inputs:
+  components:
+    description: 平台组件，用空格隔开
+    default: ""
+  rust-targets:
+    description: Rust target，用空格隔开
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NSH_VERSION: v0.10.1
+        COMPONENTS: ${{ inputs.components }}
+        RUST_TARGETS: ${{ inputs.rust-targets }}
+      run: |
+        curl -fsSL https://nsh.dev/install.sh | sh
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        for component in $COMPONENTS; do
+          "$HOME/.local/bin/nsh" component add "$component"
+        done
+        if [ -n "$RUST_TARGETS" ]; then
+          rustup target add $RUST_TARGETS
+        fi

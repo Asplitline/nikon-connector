@@ -29,11 +29,20 @@ test("存下再读出来，标记不变；什么都没有的不占地方", () =>
     ["b", markWith({ verdict: "rejected" })],
     ["c", markWith({ rating: 1, seen: { rating: { 7: 1, 8: 1 }, comment: {} } })],
     ["d", { ...noted("手机上写的", { 7: "相机里的" }), cameraComment: "相机里的" }],
+    ["g", markWith({ favorite: true })],
     // 清掉、写回过的也要记着，另一张卡上可能还是旧的
     ["e", { ...rated(0, { 7: 0, 8: 3 }), seen: { rating: { 7: 0, 8: 3 }, comment: { 7: "旧的" } } }],
   ]);
   expect([...decodeMarks(encodeMarks(new Map([...marks, ["f", markWith({})]])))]).toEqual([...marks]);
   expect(decodeMarks(null).size).toBe(0);
+});
+
+test("加收藏以前存下的标记照样读得出来，都没收藏", () => {
+  const old = JSON.stringify([["a", 4, 1, 3, { 7: 4 }, {}, "日落"]]);
+  expect(markOf(decodeMarks(old), "a")).toEqual({
+    ...markWith({ rating: 4, verdict: "picked", comment: "日落", edited: { rating: true, comment: true } }),
+    seen: { rating: { 7: 4 }, comment: {} },
+  });
 });
 
 test("手机上改过的才写回，每一份都要写到；清掉的也要写，重启后也记得", () => {
@@ -42,8 +51,8 @@ test("手机上改过的才写回，每一份都要写到；清掉的也要写�
   expect(itemToWrite(noted("新的", { 0: "旧的" }), files(1))).toBe("comment");
   // 从相机读来的，不往另一份上写
   expect(itemToWrite({ ...rated(3, { 0: 3 }), edited: {} }, files(2))).toBe(null);
-  // 选用只记在手机上
-  expect(itemToWrite(markWith({ verdict: "picked" }), files(1))).toBe(null);
+  // 选用和收藏只记在手机上
+  expect(itemToWrite(markWith({ verdict: "picked", favorite: true }), files(1))).toBe(null);
 
   const cleared = new Map([["a", rated(0, { 0: 3 })]]);
   expect(itemToWrite(markOf(decodeMarks(encodeMarks(cleared)), "a"), files(1))).toBe("rating");

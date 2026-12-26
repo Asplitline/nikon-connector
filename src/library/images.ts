@@ -36,10 +36,16 @@ function createLane(atOnce: number) {
   };
 }
 
-// 相机一次只处理一个请求，多排一张缩略图只是为了不空等
-const thumbnails = createLane(2);
-// 大图另排一队，点开照片不用等网格里的缩略图。一次只要一张，正在看的才插得到最前面
-const larger = createLane(1);
+/** 三种图各排各的队，点开照片不用等网格里的缩略图。 */
+const lanes: Record<ImageKind, ReturnType<typeof createLane>> = {
+  // 相机一次只处理一个请求，多排一张只是为了不空等
+  thumbnail: createLane(2),
+  // 一次只要一张，正在看的才插得到最前面
+  preview: createLane(1),
+  // 要传好几秒，留一个位子给翻到的这张，原生那边分段传，后来的先传完。
+  // 不能再多：没传完的都排在缩略图和取景前面，攒多了回到网格要等很久
+  fullImage: createLane(2),
+};
 
 /** 已经在手机上的图。双卡的两份标识一样、大小可能不同，全尺寸的要按大小分开找。 */
 export const cachedImage = (kind: ImageKind, file: CameraFile): PhotoImage | null =>
@@ -70,8 +76,7 @@ export function photoImage(kind: ImageKind, file: () => CameraFile | null, ahead
     if (!target || !link || cachedImage(kind, target)) return;
     let current = true;
     let retry: number | undefined;
-    const enqueue = kind === "thumbnail" ? thumbnails : larger;
-    const cancel = enqueue(async () => {
+    const cancel = lanes[kind](async () => {
       try {
         const image = await link[kind](target.handle, target.key);
         if (kind !== "thumbnail") trimCacheSoon();

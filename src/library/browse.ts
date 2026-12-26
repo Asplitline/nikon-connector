@@ -1,5 +1,7 @@
 import { batch, computed, signal } from "nsh";
-import { type Photo } from "../domain/photo";
+import { t } from "nsh/i18n";
+import { formatCount } from "../domain/format";
+import { isRawVideo, type Photo } from "../domain/photo";
 import { filterPhotos, type FormatFilter, type MarkFilter, sortPhotos } from "../domain/view";
 import { settings } from "../settings";
 import { photos } from "./library";
@@ -14,6 +16,10 @@ export const currentFormatFilter = () => formatFilter();
 export const setMarkFilter = (filter: MarkFilter) => markFilter.set(filter);
 export const setFormatFilter = (filter: FormatFilter) => formatFilter.set(filter);
 export const filtered = () => markFilter() !== "all" || formatFilter() !== "any";
+/** 照片页现在看的是哪一批：筛选和排序变了就是另一批。 */
+export const gridView = () => `${markFilter()} ${formatFilter()} ${settings().sort}`;
+/** 正筛着挑出来要留的：选用、收藏、几星以上。 */
+export const showingKeepers = () => !["all", "unmarked", "rejected"].includes(markFilter());
 export const clearFilters = () =>
   batch(() => {
     markFilter.set("all");
@@ -23,6 +29,8 @@ export const clearFilters = () =>
 // 排序和筛选要不要看标记：不看的时候打标不必重排整张卡
 const relevantMarks = computed(() => (markFilter() !== "all" || settings().sort === "rating" ? marks() : null));
 const NONE = new Map();
+/** 分组要看的标记，只有按星级排时才看。 */
+export const groupMarks = () => (settings().sort === "rating" ? marks() : NONE);
 
 /** 网格和看图共用的照片顺序。 */
 export const visiblePhotos = computed((): readonly Photo[] => {
@@ -72,3 +80,18 @@ export function toggleGroup(group: readonly Photo[]): void {
     return next;
   });
 }
+
+/** 这一组是不是全选中了。 */
+export const everyChosen = (group: readonly Photo[]) => {
+  const chosen = selection();
+  return chosen !== null && group.length > 0 && group.every(({ id }) => chosen.has(id));
+};
+
+/** 多选时的标题。选好之后又换了筛选的话，只数还看得见的，操作也只对它们生效。 */
+export const selectionTitle = () => {
+  const count = selectedPhotos().length;
+  return count > 0 ? t("library.selected", { count: formatCount(count) }) : t("library.selectHint");
+};
+
+/** 筛出来的是要留的，而且有能存进相册的。 */
+export const savable = () => showingKeepers() && visiblePhotos().some((photo) => !isRawVideo(photo));

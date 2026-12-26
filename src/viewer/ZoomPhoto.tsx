@@ -4,17 +4,20 @@ import {
   computed,
   effect,
   Image,
+  linkedSignal,
   pixelRatio,
   type Point,
   type PressEvent,
   safeArea,
   Scroll,
+  type ScrollEvent,
   type ScrollRef,
   signal,
   untracked,
   View,
 } from "nsh";
 import { t } from "nsh/i18n";
+import { type FocusArea, FullView } from "nikon-link";
 import imageOff from "../../assets/icons/image-off.svg";
 import video from "../../assets/icons/video.svg";
 import { cameraLink } from "../camera/connection";
@@ -59,6 +62,18 @@ function tapOrDoubleTap(single: () => void, double: (at: Point) => void): (event
   };
 }
 
+type Size = { width: number; height: number };
+
+/** `whole` 大的照片滚动到 `offset`，露在 `size` 大的屏幕里的是哪一块，按相对整张照片的比例。 */
+function visibleArea(offset: Point, size: Size, whole: Size): FocusArea {
+  // 比屏幕窄的那一边居中摆着，整边都看得见
+  const along = (at: number, shown: number, total: number) =>
+    total <= shown ? { at: 0, length: 1 } : { at: at / total, length: shown / total };
+  const x = along(offset.x, size.width, whole.width);
+  const y = along(offset.y, size.height, whole.height);
+  return { x: x.at, y: y.at, width: x.length, height: y.length };
+}
+
 /** 看图页里的一张：适应屏幕，双击或双指放大到原图大小。 */
 export function ZoomPhoto(props: {
   photo: Photo;
@@ -80,13 +95,20 @@ export function ZoomPhoto(props: {
 }) {
   const file = () => displayFile(props.photo);
   const scale = signal(1);
-  /** 要过全尺寸画面的那个文件；缩小之后不丢掉，来回缩放才不会闪。 */
-  const detailed = signal<string | null>(null);
+  /** 要过全尺寸画面的那个文件；缩小之后不丢掉，来回缩放才不会闪。
+   * 翻走就丢：还在排队的撤掉，翻回来没放大时也不用再解一遍。 */
+  const detailed = linkedSignal<string | null>(() => {
+    void props.current;
+    return null;
+  });
   const wantsFull = () => detailed() === file().key;
   const enlarged = computed(() => scale() > 1);
-  const zoomed = (next: number) =>
+  const offset = signal<Point>({ x: 0, y: 0 });
+  const zoomed = (event: ScrollEvent) =>
     batch(() => {
+      const next = event.zoomScale;
       scale.set(next);
+      offset.set(event.offset);
       if (next >= NEEDS_FULL) detailed.set(file().key);
       if (props.current) props.onZoom(next > 1);
     });
@@ -98,6 +120,16 @@ export function ZoomPhoto(props: {
     () => !props.current,
   );
   const full = photoImage("fullImage", () => (wantsFull() && !isVideo(props.photo) ? file() : null));
+  /** 正在看的这张，全尺寸画面存在哪个文件；演示照片没有文件。 */
+  const fullPath = () => {
+    const { image } = full();
+    return typeof image === "string" ? image : null;
+  };
+  /** 已经按原始像素铺上去的（或者铺不了的）那个文件。 */
+  const drawn = linkedSignal<string | null>(() => {
+    detailed();
+    return null;
+  });
 
   // 相机报的宽高不分横竖，以真正读出来的图为准
   const shape = signal<{ key: string; ratio: number } | null>(null);
@@ -112,6 +144,12 @@ export function ZoomPhoto(props: {
   const fitted = () => {
     const width = Math.min(props.width, props.height * ratio());
     return { width, height: width / ratio() };
+  };
+  /** 放大之后看得见的那一块；没放大时预览图就够清楚。 */
+  const visible = () => {
+    if (scale() < NEEDS_FULL) return null;
+    const { width, height } = fitted();
+    return visibleArea(offset(), props, { width: width * scale(), height: height * scale() });
   };
   /** 原图一个像素对屏幕一个像素时是几倍。 */
   const actualSize = () => {
@@ -141,7 +179,8 @@ export function ZoomPhoto(props: {
   const focus = followShootingInfo(() => (props.current && settings().showFocus ? file() : null));
 
   /** 正在看的这张，更清楚的画面还在路上。 */
-  const sharpening = () => props.current && (wantsFull() ? full() : preview()).loading;
+  const sharpening = () =>
+    props.current && (wantsFull() ? full().loading || drawn() !== fullPath() : preview().loading);
   /** 看不到大图时说一声为什么。 */
   const notice = () => {
     if (isRawVideo(props.photo)) return { icon: video, text: t("save.rawVideo") };
@@ -185,7 +224,7 @@ export function ZoomPhoto(props: {
         // iOS：没放大时也回弹的话，竖幅照片会自己跟着手指走，下滑关不掉这一页
         bounces={ANDROID || enlarged()}
         scrollbar={false}
-        onScroll={(event) => zoomed(event.zoomScale)}
+        onScroll={zoomed}
       >
         <View onPress={tap} accessible={false} focusable={false} style={fitted()}>
           <Image
@@ -201,9 +240,23 @@ export function ZoomPhoto(props: {
             )}
           </If>
           <If when={full().image}>
-            {(image) => <Image src={image()} accessible={false} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />}
+            {(image) => (
+              <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
+            )}
           </If>
-          <If when={focus()?.focus}>{(area) => <FocusBox area={area()} />}</If>
+          {/* 图片控件最多解到屏幕那么宽，要看清每个像素得靠它 */}
+          <If when={fullPath()}>
+            {(path) => (
+              <FullView
+                path={path()}
+                width={fitted().width}
+                zoom={scale()}
+                visible={visible()}
+                onSettle={() => drawn.set(path())}
+              />
+            )}
+          </If>
+          <If when={focus()?.focus}>{(area) => <FocusBox area={area()} zoom={scale()} />}</If>
         </View>
       </Scroll>
       <If when={notice()}>

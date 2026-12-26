@@ -70,7 +70,8 @@
       "stage-pressed": "#ffffff29",
       "stage-primary": "#fdbb1d",
       "stage-success": "#5edb81",
-      "stage-destructive": "#ffb4ab"
+      "stage-destructive": "#ffb4ab",
+      "camera-network": "#8a1f6a"
     },
     "dark": {
       "background": "#131313",

@@ -12,11 +12,11 @@ nsh-core = "0.10.1"
 log = "0.4"
 socket2 = "0.6"
 
-[target.'cfg(target_os = "ios")'.dependencies]
+# 存照片用的系统接口，iPhone 和 Mac 是同一套。
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 block2 = "0.6.2"
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGImage"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
   "NSArray",
@@ -31,15 +31,6 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "NSString",
   "NSURL",
 ] }
-objc2-image-capture-core = { version = "0.3.2", default-features = false, features = [
-  "std",
-  "block2",
-  "objc2-core-graphics",
-  "ICCameraDevice",
-  "ICCameraItem",
-  "ICDevice",
-  "ICDeviceBrowser",
-] }
 objc2-photos = { version = "0.3.2", default-features = false, features = [
   "std",
   "block2",
@@ -52,12 +43,24 @@ objc2-photos = { version = "0.3.2", default-features = false, features = [
   "PHPhotoLibrary",
   "PhotosTypes",
 ] }
+tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGImage"] }
+objc2-image-capture-core = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-core-graphics",
+  "ICCameraDevice",
+  "ICCameraItem",
+  "ICDevice",
+  "ICDeviceBrowser",
+] }
 objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
   "std",
   "UIApplication",
   "UIResponder",
 ] }
-tokio = { version = "1", features = ["sync"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2"
@@ -77,6 +80,15 @@ NSCameraUsageDescription = "通过 USB 线连接你的尼康相机，读取和�
 [package.metadata.nsh.ios.infoPlistStrings.en]
 NSPhotoLibraryAddUsageDescription = "Saves the photos and videos you choose from your camera to your photo library."
 NSCameraUsageDescription = "Connects to your Nikon camera over USB to browse and transfer its photos."
+
+[package.metadata.nsh.macos.infoPlist]
+NSPhotoLibraryAddUsageDescription = "Saves the photos and videos you choose from your camera to your photo library."
+
+[package.metadata.nsh.macos.infoPlistStrings.zh-Hans]
+NSPhotoLibraryAddUsageDescription = "把你选中的照片和视频从相机存进系统相册。"
+
+[package.metadata.nsh.macos.infoPlistStrings.en]
+NSPhotoLibraryAddUsageDescription = "Saves the photos and videos you choose from your camera to your photo library."
 
 [package.metadata.nsh.android]
 permissions = ["ACCESS_NETWORK_STATE"]

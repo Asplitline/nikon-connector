@@ -1,7 +1,7 @@
 import { t } from "nsh/i18n";
 import save from "../../assets/icons/arrow-down-to-line.svg";
-import flag from "../../assets/icons/flag.svg";
-import reject from "../../assets/icons/x.svg";
+import reject from "../../assets/icons/thumbs-down-fill.svg";
+import pick from "../../assets/icons/thumbs-up-fill.svg";
 import type { Photo } from "../domain/photo";
 import { sharePreparing } from "../transfer/share";
 import { ActionBar, ActionBarItem } from "../ui/ActionBar";
@@ -19,7 +19,7 @@ export function SelectionBar() {
   return (
     <ActionBar shown={selected() !== null}>
       <ActionBarItem
-        icon={flag}
+        icon={pick}
         label={t("mark.pick")}
         disabled={none()}
         onPress={finish((photos) => markMany(photos, "picked"))}

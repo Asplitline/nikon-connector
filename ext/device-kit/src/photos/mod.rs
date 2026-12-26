@@ -1,19 +1,22 @@
 //! 写入系统相册。
 
-#[cfg_attr(target_os = "ios", path = "ios.rs")]
+#[cfg_attr(any(target_os = "ios", target_os = "macos"), path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
-#[cfg_attr(not(any(target_os = "ios", target_os = "android")), path = "none.rs")]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android")),
+    path = "none.rs"
+)]
 mod platform;
 
 pub(crate) use platform::{access, save};
 
 use std::fmt::Display;
-#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android", test))]
 use std::io;
 
 use nsh_core::prelude::JsError;
 
-#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Image,
@@ -21,7 +24,7 @@ enum Kind {
 }
 
 /// 按扩展名认尼康机身会写出的文件：在相册里算照片还是视频，以及 MIME。
-#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android", test))]
 fn media_type(file_name: &str) -> Result<(Kind, &'static str), JsError> {
     let extension = file_name.rsplit_once('.').map_or("", |(_, after)| after);
     Ok(match extension.to_ascii_lowercase().as_str() {
@@ -40,12 +43,12 @@ fn media_type(file_name: &str) -> Result<(Kind, &'static str), JsError> {
     })
 }
 
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))]
 fn denied() -> JsError {
     JsError::Error("没有存照片到系统相册的权限".into()).with_code("PERMISSION_DENIED")
 }
 
-#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android", test))]
 fn storage_full() -> JsError {
     JsError::Error("手机存储空间不够".into()).with_code("STORAGE_FULL")
 }
@@ -56,7 +59,7 @@ fn failed(reason: impl Display) -> JsError {
 }
 
 /// 读写文件出的错。不能直接 `?` 成 `JsError`，那样带的是 `ENOENT` 这类系统错误码。
-#[cfg(any(target_os = "ios", target_os = "android", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", target_os = "android", test))]
 fn file_error(error: io::Error) -> JsError {
     match error.kind() {
         io::ErrorKind::StorageFull => storage_full(),

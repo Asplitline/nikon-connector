@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="208" viewBox="0 0 320 208" fill="none">
+  <path d="M8 62Q8 34 36 34H62L72 12H124L134 34H280Q312 34 312 66V168Q312 200 280 200H36Q8 200 8 172Z" fill="#3f3f43" stroke="#77777d" stroke-width="2" />
+  <rect x="76" y="17" width="44" height="13" rx="4" fill="#0b0b0c" />
+  <rect x="22" y="58" width="138" height="112" rx="5" fill="#0b0b0c" stroke="#77777d" stroke-width="2" />
+  <circle cx="184" cy="54" r="8" fill="#6e6e74" />
+  <circle cx="220" cy="88" r="31" fill="#55555a" stroke="#77777d" stroke-width="2" />
+  <circle cx="220" cy="88" r="13" fill="#8b8b91" />
+  <circle cx="215" cy="88" r="4" stroke="#111" stroke-width="2" />
+  <path d="M223 83.500V92.500M228 83.500L223 88L228 92.500" stroke="#111" stroke-width="2" />
+  <circle cx="188" cy="144" r="9" fill="#6e6e74" />
+  <circle cx="188" cy="176" r="9" fill="#6e6e74" />
+  <circle cx="230" cy="178" r="9" fill="#6e6e74" />
+  <circle cx="230" cy="144" r="12" fill="#1f8a54" />
+  <circle cx="230" cy="144" r="18" stroke="#fbba1b" stroke-width="4" />
+  <path d="M256 150V138L260.500 144.500L265 138V150M278 138H271V150H278M271 144H277M284 150V138L292 150V138M298 138V146Q298 150 302 150T306 146V138" stroke="#fbba1b" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round" />
+</svg>

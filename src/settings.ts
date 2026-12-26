@@ -29,6 +29,8 @@ export interface Settings {
   /** 看图时显示对焦框。 */
   showFocus: boolean;
   sort: SortOrder;
+  /** 照片网格一行几张。 */
+  gridColumns: number;
   /** 已经说明过「弃用不会删照片」。 */
   rejectExplained: boolean;
 }
@@ -46,6 +48,7 @@ const DEFAULTS: Settings = {
   autoAdvance: false,
   showFocus: false,
   sort: "newest",
+  gridColumns: 5,
   rejectExplained: false,
 };
 

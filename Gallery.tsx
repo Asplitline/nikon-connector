@@ -6,18 +6,22 @@ import { Window } from "nsh/desktop";
 import save from "./assets/icons/arrow-down-to-line.svg";
 import camera from "./assets/icons/camera.svg";
 import check from "./assets/icons/check.svg";
-import flag from "./assets/icons/flag.svg";
+import heart from "./assets/icons/heart-fill.svg";
 import imageOff from "./assets/icons/image-off.svg";
 import info from "./assets/icons/info.svg";
+import saved from "./assets/icons/smartphone-check-fill.svg";
 import star from "./assets/icons/star-fill.svg";
+import reject from "./assets/icons/thumbs-down-fill.svg";
+import pick from "./assets/icons/thumbs-up-fill.svg";
 import close from "./assets/icons/x.svg";
 import bear from "./assets/demo/bear.jpg";
+import cable from "./assets/guide/cable.svg";
+import menuButton from "./assets/guide/menu-button.svg";
 import fjord from "./assets/demo/fjord.jpg";
 import leopard from "./assets/demo/leopard.jpg";
 import { applyPlatformTheme } from "./src/theme";
 import { MOTION } from "./src/theme/motion";
 import { ActionBar, ActionBarItem } from "./src/ui/ActionBar";
-import { Badge } from "./src/ui/Badge";
 import { BottomSheet } from "./src/ui/BottomSheet";
 import { Button, type ButtonVariant } from "./src/ui/Button";
 import { Chip, ChipRow } from "./src/ui/Chip";
@@ -26,6 +30,7 @@ import { Divider } from "./src/ui/Divider";
 import { behindBar, PAGE_FADE } from "./src/ui/edges";
 import { EmptyState } from "./src/ui/EmptyState";
 import { Floating, FloatingTitle } from "./src/ui/Floating";
+import { FloatingButton } from "./src/ui/FloatingButton";
 import { FocusBox } from "./src/ui/FocusBox";
 import { HoldMenu } from "./src/ui/HoldMenu";
 import { IconButton } from "./src/ui/IconButton";
@@ -35,20 +40,26 @@ import { MediaRow } from "./src/ui/MediaRow";
 import type { MenuSection } from "./src/ui/menu";
 import { MenuIconButton } from "./src/ui/MenuIconButton";
 import { Meter } from "./src/ui/Meter";
+import { OverlayHeader } from "./src/ui/OverlayHeader";
 import { Page } from "./src/ui/Page";
+import { PageTitle } from "./src/ui/PageTitle";
 import { PhotoTile } from "./src/ui/PhotoTile";
 import { ProgressBar } from "./src/ui/ProgressBar";
-import { Segmented } from "./src/ui/Segmented";
+import { FloatingSegments, Segmented } from "./src/ui/Segmented";
 import { ShutterBlink, ShutterButton } from "./src/ui/Shutter";
 import { Skeleton } from "./src/ui/Skeleton";
 import { Spinner } from "./src/ui/Spinner";
 import { StageBar } from "./src/ui/StageBar";
 import { StageNote, StageSpinner } from "./src/ui/StageNote";
 import { StagePage } from "./src/ui/StagePage";
-import { Step } from "./src/ui/Step";
+import { StageToggle } from "./src/ui/StageToggle";
+import { SteadyButton } from "./src/ui/SteadyButton";
+import { CameraMenuScene, PhoneListScene, PhonePromptScene, PictureScene } from "./src/ui/Scene";
+import { type GuideStep, StepGuide } from "./src/ui/StepGuide";
 import { Switch } from "./src/ui/Switch";
 import { TextField } from "./src/ui/TextField";
 import { ThumbnailButton } from "./src/ui/ThumbnailButton";
+import { TileMark, TileMarks } from "./src/ui/TileMarks";
 import { toast, Toaster } from "./src/ui/Toast";
 import { ValueButton } from "./src/ui/ValueButton";
 import { ValueStrip } from "./src/ui/ValueStrip";
@@ -101,16 +112,92 @@ function Buttons() {
           )}
         </Each>
       </Samples>
+      <Samples title="SteadyButton">
+        <SteadyButton label="选这天" longest="取消选这天" onPress={noop} />
+        <SteadyButton label="不能用" longest="取消选这天" disabled onPress={noop} />
+      </Samples>
       <Samples title="IconButton、MenuIconButton">
         <IconButton icon={shareIcon} label="普通" onPress={noop} />
         <IconButton icon={shareIcon} label="强调色" color="primary" onPress={noop} />
-        <IconButton icon={flag} label="选中" selected onPress={noop} />
+        <IconButton icon={pick} label="选中" selected onPress={noop} />
         <IconButton icon={shareIcon} label="不能用" disabled onPress={noop} />
         <IconButton icon={shareIcon} label="在做" busy onPress={noop} />
         <Divider class="my-2" />
         <MenuIconButton icon={moreIcon} label="菜单" sections={MENU} />
+        <MenuIconButton icon={moreIcon} label="菜单，选中" selected sections={MENU} />
+        <MenuIconButton icon={moreIcon} label="菜单，不能用" disabled sections={MENU} />
+      </Samples>
+      <Samples title="FloatingButton">
+        <FloatingButton label="普通" onPress={noop} />
+        <FloatingButton label="不能用" disabled onPress={noop} />
+        <FloatingButton size="lg" brand label="存 17 张" longest={["存 1,234 张"]} onPress={noop} />
+        <FloatingButton size="lg" brand icon={saved} label="17" onPress={noop} />
+        <FloatingButton size="lg" brand label="已存" longest={["存 17 张"]} disabled onPress={noop} />
+      </Samples>
+      <Samples title="FloatingSegments">
+        <FloatingBars />
+      </Samples>
+      <Samples title="OverlayHeader">
+        <Headers />
+      </Samples>
+      <Samples title="PageTitle（只有 iOS 画）">
+        <PageTitle title="没有按钮的标题" />
       </Samples>
     </>
+  );
+}
+
+const COUNTED = [
+  { value: "all", label: "全部", count: "1,234" },
+  { value: "some", label: "一部分", count: "17" },
+  { value: "none", label: "没有", count: "0" },
+];
+
+function FloatingBars() {
+  const value = signal<string | null>("all");
+  return (
+    <View class="w-full gap-3">
+      <Each of={[false, true]}>
+        {(stacked) => (
+          <View class="flex-row">
+            <FloatingSegments label="筛选" options={COUNTED} value={value()} stacked={stacked()} onChange={value.set} />
+          </View>
+        )}
+      </Each>
+      <View class="flex-row">
+        <FloatingSegments label="都没选中" options={COUNTED} value={null} onChange={noop} />
+      </View>
+    </View>
+  );
+}
+
+function Headers() {
+  return (
+    <View class="w-full gap-3">
+      <Each
+        of={[
+          { scrolled: false, compact: false },
+          { scrolled: true, compact: false },
+          { scrolled: true, compact: true },
+        ]}
+      >
+        {(state) => (
+          <View class="h-44 w-full overflow-hidden rounded-xl">
+            <If when={state().scrolled}>
+              <Image src={fjord} accessible={false} class="absolute inset-0 object-cover" />
+            </If>
+            <OverlayHeader
+              rest={{ title: "标题", detail: "停在最顶上" }}
+              passing={{ title: "12月26日", detail: "内容从底下穿过" }}
+              scrolled={state().scrolled}
+              compact={state().compact}
+              onHeight={noop}
+              actions={<FloatingButton label="按钮" onPress={noop} />}
+            />
+          </View>
+        )}
+      </Each>
+    </View>
   );
 }
 
@@ -166,13 +253,70 @@ function Fields() {
         <TextField label="空着" value={address()} placeholder="192.168.1.1" keyboard="url" onChange={(next) => address.set(next)} />
         <TextField label="多行" value={comment()} multiline onChange={(next) => comment.set(next)} />
       </Group>
-      <Group title="Step">
-        <Step count={1} title="做完的" body="序号换成对勾。" done />
-        <Step count={2} title="还没做的" body="一句话说清在哪里点什么。">
-          <Button size="sm" variant="secondary" label="去设置" onPress={noop} class="mt-2 self-start" />
-        </Step>
-      </Group>
     </>
+  );
+}
+
+const GUIDE: readonly GuideStep[] = [
+  {
+    id: "first",
+    place: "在相机上",
+    placeIcon: camera,
+    scene: () => <PictureScene src={menuButton} />,
+    title: "第一步，没有上一步",
+    body: "一句话说清在什么位置。",
+  },
+  {
+    id: "tab",
+    place: "在相机上",
+    placeIcon: camera,
+    scene: () => <CameraMenuScene title="网络菜单" rows={["飞行模式", "尼康云创", "连接至智能设备"]} />,
+    title: "要找的是左边的图标",
+    body: "一句话说清在什么位置。",
+  },
+  {
+    id: "row",
+    place: "在相机上",
+    placeIcon: camera,
+    scene: () => <CameraMenuScene title="网络菜单" rows={["飞行模式", "尼康云创", "连接至智能设备"]} target={2} />,
+    title: "要找的是一行",
+    body: "说明长的时候会折行，按钮跟着往下移，不会盖住文字，也不会被文字盖住。",
+  },
+  {
+    id: "phone",
+    place: "在手机上",
+    placeIcon: info,
+    scene: () => <PhoneListScene title="设置" rows={["飞行模式", "无线局域网", "蓝牙"]} target={1} />,
+    title: "带小字和按钮",
+    body: "一句话说清在什么位置。",
+    note: "容易卡住的地方。",
+    extra: () => <Button size="sm" variant="secondary" label="去设置" onPress={noop} class="mt-2 self-start" />,
+  },
+  {
+    id: "prompt",
+    place: "在手机上",
+    placeIcon: info,
+    scene: () => <PhonePromptScene deny="不允许" allow="允许" />,
+    title: "手机弹出的询问",
+    body: "一句话说清在什么位置。",
+  },
+  {
+    id: "cable",
+    place: "在相机和手机上",
+    placeIcon: camera,
+    scene: () => <PictureScene src={cable} />,
+    title: "最后一步",
+    body: "按钮换成做完的动作。",
+  },
+];
+
+function Guides() {
+  const at = signal(0);
+  return (
+    <View class="gap-2">
+      <GroupTitle>StepGuide、Scene</GroupTitle>
+      <StepGuide steps={GUIDE} at={at()} onMove={(next) => at.set(next)} skip={{ label: "跳过", onPress: noop }} doneLabel="从头再看" onDone={() => at.set(0)} />
+    </View>
   );
 }
 
@@ -241,21 +385,32 @@ const TILE = 104;
 function Photos() {
   const tile = { size: TILE, fallback: imageOff, onPress: noop };
   return (
-    <Samples title="PhotoTile、Badge、HoldMenu">
+    <Samples title="PhotoTile、TileMarks、HoldMenu">
       <PhotoTile {...tile} label="在读" image={null} loading />
       <PhotoTile {...tile} label="没有图" image={null} loading={false} />
       <PhotoTile {...tile} label="全部角标" image={leopard} loading={false}>
-        <Badge class="absolute start-1 top-1" icon={check} color="stage-success" />
-        <Badge class="absolute end-1 top-1" icon={flag} color="stage-success" />
-        <Badge class="absolute bottom-1 start-1" icon={star} color="stage-primary" text="5" />
-        <Badge class="absolute bottom-1 end-1" text="R+J" />
+        <TileMarks
+          size={TILE}
+          start={
+            <>
+              <TileMark icon={pick} size={13} color="stage-success" />
+              <TileMark icon={star} size={13} color="stage-primary" text="5" />
+            </>
+          }
+          end={
+            <>
+              <TileMark icon={heart} size={13} />
+              <TileMark icon={saved} size={13} />
+            </>
+          }
+        />
       </PhotoTile>
       <PhotoTile {...tile} label="弃用的" image={bear} loading={false} dimmed>
-        <Badge class="absolute end-1 top-1" icon={close} color="stage-destructive" />
+        <TileMarks size={TILE} start={<TileMark icon={reject} size={13} color="stage-destructive" />} />
       </PhotoTile>
       <PhotoTile {...tile} label="多选，没选中" image={fjord} loading={false} chosen={false} />
       <PhotoTile {...tile} label="多选，选中，有角标" image={fjord} loading={false} chosen>
-        <Badge class="absolute bottom-1 start-1" icon={star} color="stage-primary" text="5" />
+        <TileMarks size={TILE} start={<TileMark icon={star} size={13} color="stage-primary" text="5" />} />
       </PhotoTile>
       <HoldMenu sections={MENU} trigger={<PhotoTile {...tile} label="长按出菜单" image={bear} loading={false} />} />
     </Samples>
@@ -310,11 +465,12 @@ function Plain() {
         <Buttons />
         <Choices />
         <Fields />
+        <Guides />
         <Progresses />
         <Photos />
       </Scroll>
       <ActionBar shown={bar()}>
-        <ActionBarItem icon={flag} label="普通" onPress={noop} />
+        <ActionBarItem icon={pick} label="普通" onPress={noop} />
         <ActionBarItem icon={save} label="不能用" disabled onPress={noop} />
         <ActionBarItem icon={close} label="收起" onPress={() => bar.set(false)} />
       </ActionBar>
@@ -345,6 +501,7 @@ function Stage() {
           <FloatingTitle title="12月20日 16:42" detail="2 / 200" />
           <Floating stage>
             <MenuIconButton stage icon={moreIcon} label="菜单" sections={MENU} />
+            <MenuIconButton stage icon={moreIcon} label="在做" sections={MENU} busy />
           </Floating>
         </>
       }
@@ -354,7 +511,7 @@ function Stage() {
         testID="gallery-stage"
         class="flex-1"
         contentClass="items-center gap-6 px-4"
-        contentStyle={{ paddingTop: safeArea().top + 72, paddingBottom: safeArea().bottom + 96 }}
+        contentStyle={{ paddingTop: safeArea().top + 72, paddingBottom: safeArea().bottom + 184 }}
       >
         <View class="w-full max-w-md" style={{ aspectRatio: 3 / 2 }}>
           <Image src={fjord} accessible={false} class="absolute inset-0 object-cover" />
@@ -407,7 +564,16 @@ function Stage() {
         </View>
       </Scroll>
       <StageBar shown edge="bottom">
-        <Floating stage class="px-4 py-1">
+        <Floating stage shape="panel" class="w-full max-w-md p-2">
+          <View class="flex-row">
+            <IconButton stage size="rating" icon={star} color="stage-primary" label="亮的星" selected onPress={noop} />
+            <IconButton stage size="rating" icon={star} color="stage-muted" label="没亮的星" onPress={noop} />
+          </View>
+          <View class="flex-row gap-2">
+            <StageToggle on={false} tone="success" icon={pick} label="没打开" onPress={noop} />
+            <StageToggle on tone="success" icon={pick} label="已选用" onPress={noop} />
+            <StageToggle on tone="destructive" icon={reject} label="已弃用" onPress={noop} />
+          </View>
           <Button variant="plain" size="sm" label={bare() ? "显示状态栏" : "藏起状态栏"} onPress={() => bare.set(!bare())} />
         </Floating>
       </StageBar>

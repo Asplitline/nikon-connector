@@ -10,12 +10,18 @@ export const isWide = () => windowSize().width > windowSize().height;
 export const tabBarHeight = () => height();
 export const setTabBarHeight = (value: number) => height.set(value);
 
-/** 一级页面标题栏的高度，iOS 是导航栏加展开的大标题。 */
-const HEADER = ANDROID ? 64 : 96;
+const viewerBar = signal(0);
+
+/** 看图页底部的操作区多高，含底部安全区。提示要浮在它上面。 */
+export const viewerBarHeight = () => viewerBar();
+export const setViewerBarHeight = (value: number) => viewerBar.set(value);
+
+/** 一级页面标题那一行的高度。 */
+const HEADER = ANDROID ? 64 : 44;
 /** 列表顶上的状态、筛选条件和末尾留白最多占的高度。 */
 const LIST_ENDS = 96;
 /**
  * 一级页面的列表空着时，空页面要撑多高才正好居中又不能滚动。
- * 列表要一直挂着、空页面放进它的 `empty`：iOS 只在页面刚出现时把滚动区接上大标题，后来才挂上的会压在标题底下。
+ * 列表要一直挂着，空页面放进它的 `empty`。
  */
 export const emptyHeight = () => windowSize().height - safeArea().top - HEADER - tabBarHeight() - LIST_ENDS;

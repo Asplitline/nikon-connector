@@ -1,4 +1,4 @@
-import { computed, createMotion, effect, List, type ListRef, safeArea, signal, Text, token, untracked, View, windowSize } from "nsh";
+import { computed, createMotion, effect, List, type ListRef, safeArea, type ScrollEvent, signal, Text, token, untracked, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { BackHandler } from "nsh/mobile";
 import chart from "../../assets/icons/chart-column.svg";
@@ -7,69 +7,65 @@ import { tabBarHeight } from "../app/chrome";
 import { currentTab, openPage } from "../app/nav";
 import { cameraLink, reconnect } from "../camera/connection";
 import { formatCount, formatDay } from "../domain/format";
-import type { Marks } from "../domain/mark";
-import { type GridRow, gridRows } from "../domain/view";
+import { type GridRow, gridRows, plainRows } from "../domain/view";
 import { settings } from "../settings";
 import { ANDROID } from "../theme";
 import { MOTION } from "../theme/motion";
 import { ACTION_BAR } from "../ui/ActionBar";
+import { BarWash } from "../ui/BarWash";
 import { Button } from "../ui/Button";
-import { behindBar, PAGE_FADE } from "../ui/edges";
+import { PAGE_FADE } from "../ui/edges";
 import { IconButton } from "../ui/IconButton";
 import { moreIcon } from "../ui/icons";
-import { createLargeTitle } from "../ui/largeTitle";
-import { headerMenu } from "../ui/menu";
 import { MenuIconButton } from "../ui/MenuIconButton";
 import { Page } from "../ui/Page";
 import { Skeleton } from "../ui/Skeleton";
+import { SteadyButton } from "../ui/SteadyButton";
 import { titleWidth } from "../ui/titleWidth";
 import { starsLabel } from "./actions";
 import {
-  currentFormatFilter,
-  currentMarkFilter,
+  everyChosen,
   filtered,
+  gridView,
+  groupMarks,
   selected,
-  selectedPhotos,
+  selectionTitle,
   startSelecting,
   stopSelecting,
   toggleGroup,
   viewedPhoto,
   visiblePhotos,
 } from "./browse";
-import { filterSections, sortSection } from "./filterMenu";
+import { FilterBar } from "./FilterBar";
+import { sortSection, zoomSection } from "./filterMenu";
+import { createGridZoom, gridColumns } from "./gridZoom";
 import { LibraryEmpty } from "./LibraryEmpty";
-import { LibraryStatus } from "./LibraryStatus";
+import { LibraryHeader } from "./LibraryHeader";
+import { CommentConflicts, LibraryStatus } from "./LibraryStatus";
 import { photos, reading, refreshLibrary } from "./library";
-import { marks } from "./marks";
 import { PhotoCell } from "./PhotoCell";
+import { createScrollTracker, FILTER_BAR, headerHeight } from "./scrollState";
 import { SelectionBar } from "./SelectionBar";
 
-/** 一格最窄多少。手机竖屏正好 3 列，横屏和平板自动变多。 */
-const MIN_CELL = 110;
-const MIN_COLUMNS = 3;
-const HEADER_HEIGHT = 44;
 /** iOS 的操作条是浮着的，和照片之间空出一点。 */
 const BAR_GAP = ANDROID ? 0 : 16;
-const NO_MARKS: Marks = new Map();
 
 /** 底栏多高，含安全区。标签栏藏着时不会重新量，转屏后是旧的，所以多选时按操作条算。 */
 const bottomBar = () => (selected() !== null ? safeArea().bottom + ACTION_BAR + BAR_GAP : tabBarHeight());
+/** iOS 最后一排照片要停在筛选条上面。标签栏收起放出时不变，照片不会跟着跳。 */
+const endRoom = () => (selected() !== null || photos().length === 0 ? bottomBar() : tabBarHeight() + FILTER_BAR);
 
-const everyChosen = (group: GridRow["photos"]) => {
-  const chosen = selected();
-  return chosen !== null && group.length > 0 && group.every((photo) => chosen.has(photo.id));
+const selectAllLabel = () => t(everyChosen(visiblePhotos()) ? "action.deselectAll" : "action.selectAll");
+/** 组头的按钮只管这一组，叫法要和顶栏的「全选」分得开。 */
+const selectGroupLabel = ({ group }: GridRow, chosen: boolean) => {
+  // 按星级分的、没有拍摄时间的，不是「天」
+  if (settings().sort === "rating" || !group) return t(chosen ? "action.deselectGroup" : "action.selectGroup");
+  return t(chosen ? "action.deselectDay" : "action.selectDay");
 };
-const selectLabel = (group: GridRow["photos"]) => t(everyChosen(group) ? "action.deselectAll" : "action.selectAll");
 
 /** 相机里的照片。 */
 export function LibraryScreen() {
   const selecting = () => selected() !== null;
-  const title = () => {
-    if (!selecting()) return t("tabs.photos");
-    // 选好之后又换了筛选的话，只数还看得见的，操作也只对它们生效
-    const count = selectedPhotos().length;
-    return count > 0 ? t("library.selected", { count: formatCount(count) }) : t("library.selectHint");
-  };
   effect(() => {
     if (!selecting() || currentTab() !== "photos") return;
     // Android 的系统返回先退出多选，不直接离开应用
@@ -81,30 +77,11 @@ export function LibraryScreen() {
   const openStats = () => openPage({ page: "stats" });
   const toggleAll = () => toggleGroup(visiblePhotos());
   const nothing = () => visiblePhotos().length === 0;
-  const largeTitle = createLargeTitle();
   return (
     <Page
-      title={title()}
+      title={selecting() ? selectionTitle() : t("tabs.photos")}
       tabBar={bottomBar()}
-      largeTitle={largeTitle.shown()}
-      leftItems={
-        selecting()
-          ? [{ label: selectLabel(visiblePhotos()), disabled: nothing(), onPress: toggleAll }]
-          : [{ symbol: "chart.bar", label: t("stats.title"), disabled: photos().length === 0, onPress: openStats }]
-      }
-      rightItems={
-        selecting()
-          ? [{ label: t("action.done"), onPress: stopSelecting }]
-          : [
-              { label: t("action.select"), disabled: nothing(), onPress: () => startSelecting() },
-              {
-                symbol: filtered() ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
-                label: t("filter.title"),
-                disabled: photos().length === 0,
-                menu: headerMenu([...filterSections(), sortSection()]),
-              },
-            ]
-      }
+      ownHeader
       leading={
         <If when={selecting()}>
           <IconButton icon={close} label={t("action.done")} onPress={stopSelecting} />
@@ -122,30 +99,38 @@ export function LibraryScreen() {
                 sections={[
                   { options: [{ label: t("action.select"), disabled: nothing(), onSelect: () => startSelecting() }] },
                   sortSection(),
+                  zoomSection(),
                 ]}
               />
             </>
           }
         >
-          <Button variant="plain" size="sm" label={selectLabel(visiblePhotos())} disabled={nothing()} onPress={toggleAll} />
+          <Button variant="plain" size="sm" label={selectAllLabel()} disabled={nothing()} onPress={toggleAll} />
         </If>
       }
     >
-      <PhotoGrid largeTitle={largeTitle} />
+      <PhotoGrid />
+      <If when={!selecting()}>
+        <BarWash height={tabBarHeight()} />
+      </If>
+      <If when={!ANDROID}>
+        <LibraryHeader />
+        <FilterBar />
+      </If>
       <SelectionBar />
     </Page>
   );
 }
 
-function PhotoGrid(props: { largeTitle: ReturnType<typeof createLargeTitle> }) {
+function PhotoGrid() {
   const gap = token("grid-gap");
+  const hit = token("hit");
   const edge = ANDROID ? gap : 0;
   const width = () => windowSize().width - safeArea().left - safeArea().right - edge * 2;
-  const columns = () => Math.max(MIN_COLUMNS, Math.floor(width() / MIN_CELL));
-  const size = () => (width() - gap * (columns() - 1)) / columns();
+  const size = () => (width() - gap * (gridColumns() - 1)) / gridColumns();
   const rows = computed(() => {
-    const { sort } = settings();
-    return gridRows(visiblePhotos(), sort === "rating" ? marks() : NO_MARKS, sort, columns());
+    if (!ANDROID) return plainRows(visiblePhotos(), gridColumns());
+    return gridRows(visiblePhotos(), groupMarks(), settings().sort, gridColumns());
   });
   /** 第一次读卡，一张都还没到。 */
   const firstRead = () => reading() !== null && photos().length === 0;
@@ -164,24 +149,88 @@ function PhotoGrid(props: { largeTitle: ReturnType<typeof createLargeTitle> }) {
   };
 
   let list!: ListRef;
-  const fade = createMotion();
-  const shown = () => `${currentMarkFilter()} ${currentFormatFilter()} ${settings().sort}`;
-  let before = untracked(shown);
+  const tracker = createScrollTracker();
+  /** 照片上面的「备注待确认」多高。 */
+  let above = 0;
+  const toTop = () => {
+    tracker.toTop();
+    // iOS 的最顶上是负数，会夹到边界
+    list.scrollToOffset({ offset: -1000, animated: false });
+  };
+  const grid = createMotion();
+  // 页头量出高度、状态那行换成两行时，内边距变了但滚动位置不会跟着变
   effect(() => {
-    const now = shown();
+    headerHeight();
+    if (ANDROID || !tracker.atTop()) return;
+    const frame = requestAnimationFrame(toTop);
+    return () => cancelAnimationFrame(frame);
+  });
+  let before = untracked(gridView);
+  effect(() => {
+    const now = gridView();
     if (now === before) return;
     before = now;
-    // 换了一批照片，从头看起。iOS 大标题页的最顶上是负数，会夹到边界
-    props.largeTitle.toTop(() => list.scrollToOffset({ offset: -1000, animated: false }));
-    void fade.play("fadeIn", { duration: MOTION.base });
+    // 换了一批照片，从头看起
+    toTop();
+    void grid.play("fadeIn", { duration: MOTION.base });
   });
 
   let onScreen = { first: 0, last: 0 };
+  const rowOf = (id: string) =>
+    untracked(rows).findIndex((row) => row.kind === "photos" && row.photos.some((photo) => photo.id === id));
+
+  /** 缩放时停在原处的那张，和它在屏幕上多高的地方（0 是顶上，1 是底下）。 */
+  type Anchor = { id: string; at: number };
+  let anchor: Anchor | null = null;
+  let middle: Anchor | null = null;
+  const origin = signal({ x: 0, y: 0 });
+  // 停在最顶上时从页头下沿往下放大，不然第一排会跑到页头底下
+  const zoom = createGridZoom(grid.scale, (x, y) =>
+    origin.set({ x, y: onScreen.first > 0 ? y : ANDROID ? 0 : headerHeight() }),
+  );
+  /** 记下手指按着的是哪张。 */
+  const touch = (row: GridRow, x: number, y: number) => {
+    const column = Math.floor((x - safeArea().left - edge) / (size() + gap));
+    const photo = row.photos[Math.min(Math.max(column, 0), row.photos.length - 1)];
+    if (!zoom.pinching()) anchor = { id: photo.id, at: y / windowSize().height };
+  };
+  let columnsBefore = untracked(gridColumns);
+  effect(() => {
+    const now = gridColumns();
+    if (now === columnsBefore) return;
+    columnsBefore = now;
+    // 从菜单里缩放时手指没按着照片，就让屏幕中间的留在中间
+    const kept = untracked(zoom.pinching) ? anchor : middle;
+    const row = kept ? rowOf(kept.id) : -1;
+    if (!kept || row < 0) return;
+    const before = untracked(rows)
+      .slice(0, row)
+      .reduce((sum, { kind }) => sum + (kind === "photos" ? size() + gap : hit), 0);
+    tracker.release();
+    // 上面的照片不够多，停不到那么低。`scrollToIndex` 会把第一行留在 iOS 的页头后面，要自己回到最顶上
+    if (before < kept.at * (windowSize().height - size())) toTop();
+    else list.scrollToIndex({ index: row, viewPosition: kept.at, animated: false });
+  });
+
+  const scrollProps = {
+    scrollEventThrottle: 50,
+    onScrollDragStart: tracker.dragStart,
+    onScroll: ({ offset, contentSize, size: viewport }: ScrollEvent) => {
+      const y = offset.y + headerHeight();
+      tracker.move({
+        y,
+        end: contentSize.height - viewport.height + headerHeight(),
+        row: Math.floor((y - above) / (size() + gap)),
+      });
+    },
+  };
+
   effect(() => {
     const id = viewedPhoto();
     if (id === null) return;
-    const at = untracked(rows).findIndex((row) => row.kind === "photos" && row.photos.some((photo) => photo.id === id));
+    const at = rowOf(id);
     if (at < 0 || (at >= onScreen.first && at <= onScreen.last)) return;
+    tracker.release();
     list.scrollToIndex({ index: at, viewPosition: 0.5, animated: false });
   });
 
@@ -189,21 +238,29 @@ function PhotoGrid(props: { largeTitle: ReturnType<typeof createLargeTitle> }) {
     <List
       ref={list}
       testID="photo-grid"
-      {...props.largeTitle.scrollProps}
+      {...(ANDROID ? {} : scrollProps)}
       each={rows()}
       keyExtractor={(row) => row.key}
       estimatedItemSize={size() + gap}
       class="flex-1"
-      style={fade.style}
+      {...zoom.handlers}
+      scrollable={!zoom.pinching()}
+      style={{ ...grid.style, transformOrigin: [origin().x, origin().y] }}
       contentStyle={{
         paddingLeft: safeArea().left,
         paddingRight: safeArea().right,
-        paddingBottom: behindBar(bottomBar()) + 8,
+        paddingBottom: ANDROID ? 8 : endRoom() + 8,
       }}
+      contentInset={ANDROID ? undefined : { top: headerHeight() }}
+      scrollbarInset={ANDROID ? undefined : { top: headerHeight(), bottom: endRoom() }}
       fadingEdgeLength={PAGE_FADE}
       header={
         <If when={photos().length > 0 || firstRead()}>
-          <LibraryStatus />
+          <If when={!ANDROID} else={<LibraryStatus />}>
+            <View onLayout={({ bounds }) => (above = bounds.size.height)}>
+              <CommentConflicts />
+            </View>
+          </If>
         </If>
       }
       empty={
@@ -211,18 +268,25 @@ function PhotoGrid(props: { largeTitle: ReturnType<typeof createLargeTitle> }) {
           <LibraryEmpty />
         </If>
       }
-      footer={<PendingCells size={size()} gap={gap} edge={edge} columns={columns()} />}
+      footer={<PendingCells size={size()} gap={gap} edge={edge} columns={gridColumns()} />}
       refreshing={refreshing()}
       onRefresh={() => void refresh()}
       onViewableItemsChange={({ viewableItems }) => {
         const first = viewableItems.at(0);
         const last = viewableItems.at(-1);
         if (first && last) onScreen = { first: first.index, last: last.index };
+        const shownRows = viewableItems.filter(({ item }) => item.kind === "photos");
+        const center = shownRows[Math.floor(shownRows.length / 2)];
+        if (center) middle = { id: center.item.photos[0].id, at: 0.5 };
       }}
     >
       {(row) => (
         <If when={row().kind === "photos"} else={<GroupHeader row={row()} />}>
-          <View class="flex-row" style={{ gap, paddingBottom: gap, paddingStart: edge }}>
+          <View
+            class="flex-row"
+            style={{ gap, paddingBottom: gap, paddingStart: edge }}
+            onTouchStart={(event) => touch(row(), event.pageX, event.pageY)}
+          >
             <Each of={row().photos} key="index">
               {(photo) => <PhotoCell photo={photo()} size={size()} />}
             </Each>
@@ -241,7 +305,7 @@ function GroupHeader(props: { row: GridRow }) {
     return group ? formatDay(group) : t("library.noDate");
   };
   return (
-    <View class="flex-row flex-wrap items-center gap-x-3 py-1 ps-4 pe-1" style={{ minHeight: HEADER_HEIGHT }}>
+    <View class="min-h-(--hit) flex-row flex-wrap content-center items-center gap-x-3 py-1 ps-4 pe-1">
       <View class="flex-1 flex-row flex-wrap items-baseline gap-x-2" style={{ minWidth: titleWidth() }}>
         <Text role="header" class="shrink text-lg font-semibold text-foreground">
           {name()}
@@ -250,15 +314,13 @@ function GroupHeader(props: { row: GridRow }) {
           {t("library.count", { count: formatCount(props.row.photos.length) })}
         </Text>
       </View>
-      <If when={selected() !== null}>
-        <Button
-          variant="plain"
-          size="sm"
-          label={selectLabel(props.row.photos)}
-          onPress={() => toggleGroup(props.row.photos)}
-          class="ms-auto"
-        />
-      </If>
+      {/* 只在多选时有，位置平时就留着 */}
+      <SteadyButton
+        shown={selected() !== null}
+        label={selectGroupLabel(props.row, everyChosen(props.row.photos))}
+        longest={selectGroupLabel(props.row, true)}
+        onPress={() => toggleGroup(props.row.photos)}
+      />
     </View>
   );
 }

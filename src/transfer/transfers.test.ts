@@ -4,20 +4,24 @@ import { Storage } from "nsh";
 import { photoId } from "../domain/photo";
 import { file } from "../domain/testing";
 import { flushSaves } from "../lib/persist";
-import { catalogComplete, photoById, readFailure, verifiedLink } from "../library/library";
+import { catalogComplete, libraryOwner, photoById, readFailure, verifiedLink } from "../library/library";
 import { beforeReading, connect, failWith, fakeCamera, gate, halfRead, until } from "../library/testing";
 import type { SaveFormat } from "../settings";
 import {
   isReady,
+  removeFailed,
   removeTransfer,
   restoreTransfers,
+  retryTransfers,
   runTransfers,
+  saveStatus,
   savedPhotoIds,
   saveToPhone,
   type Transfer,
   transferProgress,
   transfers,
   transfersStalled,
+  trimHistory,
 } from "./transfers";
 
 const SMALL = file("DSC_0001.JPG", { bytes: 1_500_000 });
@@ -416,5 +420,152 @@ test("传的时候相机说忙：说明在等它，忙完接着传", async () =>
   await done;
   expect(transfersStalled()).toBe(false);
   expect(downloads).toEqual([LARGE.handle]);
+  disconnect();
+});
+
+test("一起移除没传成的：点名之后又重试的留着，已存好的不动", async () => {
+  const failed = (name: string): Transfer => ({
+    ...savedRow("3000090", 1),
+    id: `${name}#jpeg`,
+    photoId: name,
+    state: "failed",
+    failure: "NOT_FOUND",
+    savedAt: null,
+  });
+  await restart([savedRow("3000090", 1), failed("A"), failed("B"), failed("C")]);
+  retryTransfers(["B#jpeg"]);
+  removeFailed(["A#jpeg", "B#jpeg", `${ID}#jpeg`]);
+  expect(transfers().map((item) => item.id)).toEqual([`${ID}#jpeg`, "B#jpeg", "C#jpeg"]);
+  await restart([]);
+});
+
+test("还差哪几张没存：在排的、存过的不算，没传成的、只存过小的那份的要算；和点了存真的会加的一样多", async () => {
+  const serial = "3000040";
+  const names = ["DSC_0002.JPG", "DSC_0003.JPG", "DSC_0004.JPG", "DSC_0005.JPG"];
+  const [fresh, waiting, saved, failed] = names.map((name) => file(name));
+  const video = file("DSC_0006.NEV");
+  const rowOf = (item: typeof fresh, state: Transfer["state"], bytes = item.bytes): Transfer => ({
+    ...savedRow(serial, bytes),
+    id: `${photoId(item)}#jpeg`,
+    photoId: photoId(item),
+    fileKey: item.key,
+    fileName: item.fileName,
+    state,
+  });
+  await restart([rowOf(waiting, "waiting"), rowOf(saved, "saved"), rowOf(failed, "failed"), savedRow(serial, SMALL.bytes)]);
+  const { link } = fakeCamera(serial, [LARGE, fresh, waiting, saved, failed, video]);
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+
+  const all = [...photoById().values()];
+  const nameOf = (id: string) => photoById().get(id)?.name;
+  const { left, pending } = saveStatus(all, "jpeg");
+  expect(left.map(({ id }) => nameOf(id)).sort()).toEqual(["DSC_0001", "DSC_0002", "DSC_0005"]);
+  expect(pending).toBe(true);
+  expect(saveToPhone(all, "jpeg").added).toBe(left.length);
+  expect(saveStatus(all, "jpeg").left).toEqual([]);
+  disconnect();
+});
+
+test("列表还没读全就点了存：排上了就不再算没存，读全了也一样", async () => {
+  await restart([]);
+  const { opened, open } = gate();
+  const { link } = halfRead("3000041", SMALL, RAW, () => opened);
+  const disconnect = connect(link);
+  await until(() => libraryOwner() === "3000041" && photoById().has(ID));
+  const left = () => saveStatus([photoById().get(ID)!], "both").left.length;
+  expect(left()).toBe(1);
+  save("both");
+  expect(left()).toBe(0);
+  open();
+  await until(() => verifiedLink() === link && catalogComplete());
+  expect(left()).toBe(0);
+  disconnect();
+});
+
+test("还差哪几张没存：三种格式，离线和读全时都和点了真的会加的一样多", async () => {
+  const both = [file("DSC_0011.NEF"), file("DSC_0011.JPG")];
+  const files = [...both, file("DSC_0012.JPG"), file("DSC_0013.NEF")];
+  for (const [at, format] of (["jpeg", "raw", "both"] as const).entries()) {
+    for (const offline of [false, true]) {
+      const serial = `30000${60 + at * 2 + Number(offline)}`;
+      const jpeg = { ...savedRow(serial, both[1].bytes), id: `${photoId(both[1])}#jpeg`, photoId: photoId(both[1]), fileKey: both[1].key };
+      await restart([jpeg]);
+      const { link } = fakeCamera(serial, files);
+      const disconnect = connect(link);
+      await until(() => verifiedLink() === link && catalogComplete());
+      if (offline) disconnect();
+      const all = [...photoById().values()];
+      const { left, pending } = saveStatus(all, format);
+      expect(left.length).toBe(format === "jpeg" ? 2 : 3);
+      expect(pending).toBe(false);
+      expect(saveToPhone(all, format).added).toBe(left.length);
+      expect(saveStatus(all, format)).toEqual({ left: [], pending: true, refused: false });
+      if (!offline) disconnect();
+    }
+  }
+});
+
+test("相册不收的不算还没存，也不说成都存好了；换个收得下的格式又能存", async () => {
+  await restart([]);
+  const { link } = fakeCamera("3000070", [RAW, file("DSC_0006.NEV")]);
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+  const photo = photoById().get(ID)!;
+  save("raw");
+  await runTransfers();
+  expect(saveStatus([photo], "raw")).toEqual({ left: [], pending: false, refused: true });
+  expect(saveStatus([photo], "jpeg").left).toEqual([photo]);
+  const video = [...photoById().values()].filter(({ id }) => id !== ID);
+  expect(saveStatus(video, "jpeg")).toEqual({ left: [], pending: false, refused: true });
+  disconnect();
+});
+
+test("同一张卡换到另一台相机：在原来那台上先记下、没定文件的，在这台上还能存", async () => {
+  await restart([{ ...savedRow("3000071", 0), id: `${ID}#jpeg?`, state: "waiting", bytes: null, savedAt: null, undecided: "jpeg" }]);
+  const { link } = fakeCamera("3000072", [LARGE]);
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+  expect(saveStatus([photoById().get(ID)!], "jpeg").left.length).toBe(1);
+  expect(save("jpeg").added).toBe(1);
+  expect(saveStatus([photoById().get(ID)!], "jpeg").left).toEqual([]);
+  disconnect();
+});
+
+test("存过的 JPEG，重新读列表读到一半时不会又变成没存", async () => {
+  const serial = "3000073";
+  await restart([savedRow(serial, SMALL.bytes)]);
+  const { opened, open } = gate();
+  const { link } = halfRead(serial, SMALL, file("DSC_2000.JPG"), () => opened);
+  const disconnect = connect(link);
+  await until(() => libraryOwner() === serial && photoById().has(ID));
+  expect(catalogComplete()).toBe(false);
+  expect(saveStatus([photoById().get(ID)!], "both").left).toEqual([]);
+  open();
+  await until(() => verifiedLink() === link && catalogComplete());
+  disconnect();
+});
+
+test("清旧记录时，还在卡上的一条不少，不然会当成没存又存一遍", async () => {
+  const serial = "3000074";
+  const { link } = fakeCamera(serial, [LARGE]);
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+  const gone = Array.from({ length: 2005 }, (_, at) => ({ ...savedRow(serial, 1), id: `gone${at}#jpeg`, photoId: `gone${at}` }));
+  const kept = trimHistory([savedRow(serial, LARGE.bytes), ...gone]);
+  expect(kept.length).toBe(2001);
+  expect(kept[0].photoId).toBe(ID);
+  expect(kept[1].photoId).toBe("gone5");
+  disconnect();
+});
+
+test("只要 RAW 而且存过了，后来机身上删了 RAW、只剩 JPEG：不算还没存", async () => {
+  const serial = "3000075";
+  await restart([{ ...savedRow(serial, RAW.bytes), id: `${ID}#raw`, kind: "raw", fileKey: RAW.key, fileName: RAW.fileName }]);
+  const { link } = fakeCamera(serial, [LARGE]);
+  const disconnect = connect(link);
+  await until(() => verifiedLink() === link && catalogComplete());
+  expect(saveStatus([photoById().get(ID)!], "raw").left).toEqual([]);
+  expect(save("raw").added).toBe(0);
   disconnect();
 });

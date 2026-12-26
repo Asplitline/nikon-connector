@@ -12,6 +12,8 @@ export interface Mark {
   /** 0 到 5，0 是没打星。 */
   rating: number;
   verdict: Verdict | null;
+  /** 收藏了。只是喜欢，不算判断过去留，和 `verdict` 互不影响。 */
+  favorite: boolean;
   /** 空的是没有备注，或者还没从相机读过。 */
   comment: string;
   /** 写回时才发现相机里另有一句，等用户选留哪句；没有这回事时是 `null`。 */
@@ -36,6 +38,7 @@ export interface Copy {
 const NO_MARK: Mark = {
   rating: 0,
   verdict: null,
+  favorite: false,
   comment: "",
   cameraComment: null,
   edited: {},
@@ -136,14 +139,15 @@ export function withConflict(mark: Mark, copies: readonly Copy[]): Mark | null {
   return { ...withSeen(mark, "comment", same, theirs.value), cameraComment: String(theirs.value) };
 }
 
-/** `edited` 存成一个数，每一项占一位。 */
+/** `edited` 和收藏一起存成一个数，每一项占一位。加收藏以前存下的没有那一位，读出来就是没收藏。 */
 const RATING = 1;
 const COMMENT = 2;
+const FAVORITE = 4;
 type StoredMark = [
   id: string,
   rating: number,
   verdict: 0 | 1 | 2,
-  edited: number,
+  flags: number,
   seenRating: Mark["seen"]["rating"],
   seenComment: Mark["seen"]["comment"],
   comment: string,
@@ -154,13 +158,13 @@ type StoredMark = [
 export function encodeMarks(marks: Marks): string {
   const rows: StoredMark[] = [];
   for (const [id, mark] of marks) {
-    const { rating, verdict, comment, cameraComment, edited, seen } = mark;
-    if (verdict === null && !isTouched(mark, "rating") && !isTouched(mark, "comment")) continue;
+    const { rating, verdict, favorite, comment, cameraComment, edited, seen } = mark;
+    if (verdict === null && !favorite && !isTouched(mark, "rating") && !isTouched(mark, "comment")) continue;
     const row: StoredMark = [
       id,
       rating,
       verdict === "picked" ? 1 : verdict === "rejected" ? 2 : 0,
-      (edited.rating ? RATING : 0) + (edited.comment ? COMMENT : 0),
+      (edited.rating ? RATING : 0) + (edited.comment ? COMMENT : 0) + (favorite ? FAVORITE : 0),
       seen.rating,
       seen.comment,
       comment,
@@ -174,15 +178,16 @@ export function encodeMarks(marks: Marks): string {
 export function decodeMarks(text: string | null): Marks {
   const marks = new Map<string, Mark>();
   for (const row of (text ? JSON.parse(text) : []) as StoredMark[]) {
-    const [id, rating, verdict, edited, seenRating, seenComment, comment, cameraComment] = row;
+    const [id, rating, verdict, flags, seenRating, seenComment, comment, cameraComment] = row;
     marks.set(id, {
       rating,
       verdict: verdict === 1 ? "picked" : verdict === 2 ? "rejected" : null,
+      favorite: (flags & FAVORITE) !== 0,
       comment,
       cameraComment: cameraComment ?? null,
       edited: {
-        ...(edited & RATING ? { rating: true } : {}),
-        ...(edited & COMMENT ? { comment: true } : {}),
+        ...(flags & RATING ? { rating: true } : {}),
+        ...(flags & COMMENT ? { comment: true } : {}),
       },
       seen: { rating: seenRating, comment: seenComment },
     });

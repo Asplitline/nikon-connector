@@ -1,18 +1,24 @@
-import { computed, Text, View } from "nsh";
+import { computed, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import cameraIcon from "../../assets/icons/camera.svg";
 import alert from "../../assets/icons/circle-alert.svg";
 import images from "../../assets/icons/images.svg";
 import filterIcon from "../../assets/icons/list-filter.svg";
 import { booted } from "../app/boot";
-import { emptyHeight } from "../app/chrome";
+import { emptyHeight, tabBarHeight } from "../app/chrome";
 import { openTab } from "../app/nav";
 import { cameraLink, connection, startDemo } from "../camera/connection";
 import type { LinkCode } from "../camera/link";
+import { ANDROID } from "../theme";
 import { EmptyState } from "../ui/EmptyState";
 import { Spinner } from "../ui/Spinner";
 import { clearFilters } from "./browse";
 import { catalogComplete, photos, readFailure, refreshLibrary } from "./library";
+import { FILTER_BAR, headerHeight } from "./scrollState";
+
+/** iOS 的页头和筛选条都是自己画的，按实际高度让。 */
+const height = () =>
+  ANDROID ? emptyHeight() : windowSize().height - headerHeight() - tabBarHeight() - FILTER_BAR - 16;
 
 /** 没有照片可看时说清为什么、怎么办。 */
 export function LibraryEmpty() {
@@ -24,7 +30,7 @@ export function LibraryEmpty() {
   });
   return (
     <If when={booted()}>
-      <View style={{ minHeight: emptyHeight() }}>
+      <View style={{ minHeight: height() }}>
         <If when={reason() === "filtered"}>
           <EmptyState
             icon={filterIcon}

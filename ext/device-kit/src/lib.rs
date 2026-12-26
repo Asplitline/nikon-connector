@@ -37,7 +37,7 @@ pub enum PhotoAccess {
 pub struct SaveOptions {
     /// 相册里显示的文件名，带扩展名。
     pub file_name: String,
-    /// Android 上放进的相册目录名；iOS 只有「添加」权限，建不了相册，忽略它。
+    /// Android 上放进的相册目录名；iOS 和 macOS 只有「添加」权限，建不了相册，忽略它。
     pub album: String,
     /// 拍摄时间（相机本地时间，`2026-08-31T07:24:00`），相册按它排序。
     pub captured_at: Option<String>,

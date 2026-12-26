@@ -55,9 +55,14 @@ export function Controls(props: { finder: Finder; blink: Motion; width: number }
         </Each>
       </View>
       <View class="h-24 flex-row items-center justify-between px-6">
-        <LastShot />
+        {/* 两边一样宽，字放大了快门也还在正中 */}
+        <View class="flex-1 items-start">
+          <LastShot />
+        </View>
         <Shutter ready={props.finder.frame() !== null} blink={props.blink} />
-        <BodyStatus />
+        <View class="flex-1 items-end">
+          <BodyStatus />
+        </View>
       </View>
     </View>
   );
@@ -148,7 +153,7 @@ function BodyStatus() {
       .filter(Boolean)
       .join(", ");
   return (
-    <View accessible accessibilityLabel={spoken()} class="w-14 items-center gap-1">
+    <View accessible accessibilityLabel={spoken()} class="min-w-14 max-w-full items-center gap-1">
       <If when={battery() !== null}>
         <View class="flex-row items-center gap-1">
           <Icon src={batteryIcon(battery() ?? 0)} size={16} color="stage-muted" />
@@ -158,7 +163,7 @@ function BodyStatus() {
         </View>
       </If>
       <If when={free() !== null}>
-        <Text maxFontSizeMultiplier={TIGHT_TEXT} class="text-xs tabular-nums text-stage-muted">
+        <Text maxFontSizeMultiplier={TIGHT_TEXT} class="truncate text-xs tabular-nums text-stage-muted">
           {formatBytes(free() ?? 0)}
         </Text>
       </If>

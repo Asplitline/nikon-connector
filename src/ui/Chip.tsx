@@ -26,7 +26,7 @@ export function Chip(props: { label: string; selected?: boolean; icon?: ImageAss
       accessibilityLabel={props.label}
       hitSlop={{ top: 8, bottom: 8 }}
       android={ripple()}
-      class={`min-h-8 shrink-0 flex-row items-center gap-1.5 overflow-hidden rounded-(--radius-chip) px-3 ${PRESS} ${props.selected ? "bg-accent" : "bg-muted"}`}
+      class={`min-h-8 shrink-0 flex-row items-center gap-1.5 overflow-hidden rounded-(--radius-chip) px-3 py-1.5 ${PRESS} ${props.selected ? "bg-accent" : "bg-muted"}`}
     >
       <If when={props.icon && props.selected}>
         <Icon src={props.icon as ImageAsset} size={16} color="accent-foreground" />

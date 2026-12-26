@@ -2,90 +2,81 @@ import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import check from "../../assets/icons/check.svg";
 import alert from "../../assets/icons/circle-alert.svg";
-import close from "../../assets/icons/x.svg";
 import { openPage } from "../app/nav";
-import { cameraLink, connection } from "../camera/connection";
-import { isDemo } from "../camera/demo";
-import { formatCount, formatMoment } from "../domain/format";
 import { FORMAT_FILTERS, MARK_FILTERS } from "../domain/view";
-import { settings } from "../settings";
-import { ANDROID } from "../theme";
 import { Button } from "../ui/Button";
 import { Chip, ChipRow } from "../ui/Chip";
 import { Divider } from "../ui/Divider";
+import { SteadyButton } from "../ui/SteadyButton";
+import { keepers, saveKeepers } from "./actions";
 import {
-  clearFilters,
   currentFormatFilter,
   currentMarkFilter,
-  filtered,
+  savable,
   selected,
   setFormatFilter,
   setMarkFilter,
 } from "./browse";
-import { photos, readFailure, reading, verifiedLink } from "./library";
+import { reading } from "./library";
+import { libraryStatus } from "./status";
 import { commentConflicts } from "./writeBack";
 
-/** 照片从哪来、现在连没连着。 */
-function status(): string {
-  const failed = readFailure();
-  if (failed === "CAMERA_BUSY") return t("source.busy");
-  if (failed) return t("source.failed", { reason: t(`failure.${failed}`) });
-  const progress = reading();
-  if (progress) return t("source.reading", { done: formatCount(progress.done), total: formatCount(progress.total) });
-  const link = cameraLink();
-  const count = formatCount(photos().length);
-  if (link && !verifiedLink()) return t("source.checking");
-  if (link) {
-    return t("source.count", { camera: isDemo(link) ? t("source.demo") : link.info.model, count });
-  }
-  const now = connection();
-  if (now.phase === "connecting") return t("source.connecting");
-  if (now.phase === "offline" && now.failure) return t(`failure.${now.failure.code}`);
-  const camera = settings().camera;
-  return camera ? t("source.offline", { when: formatMoment(camera.seenAt) }) : "";
-}
-
-/** 网格顶上的状态和筛选条件。iOS 的筛选在导航栏菜单里，这里只列已经生效的；Android 全部摆出来。 */
+/** 网格顶上的状态和筛选按钮。只有 Android 用，iOS 的在页头和底下的筛选条里。 */
 export function LibraryStatus() {
   return (
     <View>
       {/* 读列表时数字一直在变，不逐个念 */}
       <Text
         accessibilityLiveRegion={reading() ? "none" : "polite"}
-        class="px-4 pb-1 text-base tabular-nums text-muted-foreground"
+        class="mx-4 pb-1 text-base tabular-nums text-muted-foreground"
       >
-        {status()}
+        {libraryStatus()}
       </Text>
-      <If when={selected() === null && commentConflicts().length > 0}>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={alert}
-          label={t("library.conflicts", { count: commentConflicts().length })}
-          onPress={() => openPage({ page: "viewer", photoId: commentConflicts()[0].id, showsInfo: true })}
-          class="mx-4 my-1.5 self-start"
-        />
-      </If>
-      <If when={ANDROID || filtered()}>
-        <ChipRow>{ANDROID ? <AllFilters /> : <ActiveFilters />}</ChipRow>
+      <CommentConflicts />
+      <ChipRow>
+        <AllFilters />
+      </ChipRow>
+      {/* 放在筛选条下面，刚点的那颗不会被顶下去 */}
+      <If when={savable()}>
+        <SaveKeepers />
       </If>
     </View>
   );
 }
 
-function ActiveFilters() {
+/** 有几条备注等着选留哪句，点了去看第一条。 */
+export function CommentConflicts() {
   return (
-    <>
-      <If when={currentMarkFilter() !== "all"}>
-        <Chip selected icon={close} label={t(`filter.mark.${currentMarkFilter()}`)} onPress={() => setMarkFilter("all")} />
-      </If>
-      <If when={currentFormatFilter() !== "any"}>
-        <Chip selected icon={close} label={t(`filter.kind.${currentFormatFilter()}`)} onPress={() => setFormatFilter("any")} />
-      </If>
-      <If when={currentMarkFilter() !== "all" && currentFormatFilter() !== "any"}>
-        <Chip label={t("action.clearFilters")} onPress={clearFilters} />
-      </If>
-    </>
+    <If when={commentConflicts().length > 0}>
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={alert}
+        label={t("library.conflicts", { count: commentConflicts().length })}
+        // 多选时点不了，但位置留着，照片不会往上跳
+        disabled={selected() !== null}
+        onPress={() => openPage({ page: "viewer", photoId: commentConflicts()[0].id, showsInfo: true })}
+        class="mx-4 my-1.5 self-start"
+      />
+    </If>
+  );
+}
+
+/** 把筛出来的一次存完，不用先多选。都存过了也留着，说一声存好没有，照片不会往上跳。 */
+function SaveKeepers() {
+  const left = () => keepers().left.length;
+  const label = () => {
+    if (left() > 0) return t("library.saveKeepers");
+    if (keepers().pending) return t("library.keepersQueued");
+    return t(keepers().refused ? "library.keepersPartly" : "mark.saved");
+  };
+  return (
+    <SteadyButton
+      label={label()}
+      longest={t("library.saveKeepers")}
+      disabled={left() === 0 || selected() !== null}
+      onPress={saveKeepers}
+    />
   );
 }
 

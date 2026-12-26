@@ -28,15 +28,56 @@ for (const platform of ["ios", "android"] as const) {
     expect(app.shows("label:/照片 DSC_0429.*星/")).toBe(false);
   });
 
+  test(`${platform}: 看图时收藏，网格上看得到，再点一次取消；不算打过标`, async () => {
+    const app = await openDemo(platform);
+    await app.press("label:/照片 DSC_0427/");
+    await app.press("label:收藏");
+    await app.waitFor("label:取消收藏");
+    // 收藏不是判断去留，不放在底部面板里
+    expect(app.shows("role:toolbar >> label:取消收藏")).toBe(false);
+    expect(app.shows("text:已选用")).toBe(false);
+    await app.press("label:返回");
+    await app.waitFor("label:/照片 DSC_0427.*已收藏/");
+    await app.press("label:/照片 DSC_0427/");
+    await app.press("label:取消收藏");
+    await app.press("label:返回");
+    await app.waitFor("label:/照片 DSC_0427.*已收藏/", { state: "gone" });
+  });
+
   test(`${platform}: 演示照片存不了，要说明原因`, async () => {
     const app = await openDemo(platform);
     await app.press("label:/照片 DSC_0429/");
     await app.press("label:存到手机");
     await app.waitFor("text:演示照片不能存到手机，也不能分享。");
   });
+
+  test(`${platform}: 看图时底下只放判断去留要用的`, async () => {
+    const app = await openDemo(platform);
+    await app.press("label:/照片 DSC_0429/");
+    await app.waitFor("role:toolbar >> label:弃用");
+    // 分享和参数在右上角「更多」里；系统菜单在无界面环境里点不开
+    expect(app.shows("label:分享")).toBe(false);
+    // 存到手机不算判断去留，挪到右上角，一下就能点到
+    expect(app.shows("role:toolbar >> label:存到手机")).toBe(false);
+    expect(app.shows("label:存到手机")).toBe(true);
+    await app.press("role:toolbar >> label:选用");
+    await app.waitFor("text:已选用");
+    await app.press("label:取消选用");
+    await app.waitFor("text:已选用", { state: "gone" });
+  });
 }
 
 // iOS 的「选择」在系统标题栏里，无界面环境按不到
+test("android: 筛选收藏，只剩收藏了的", async () => {
+  const app = await openDemo("android");
+  await app.press("label:/照片 DSC_0427/");
+  await app.press("label:收藏");
+  await app.press("label:返回");
+  await app.waitFor("label:/照片 DSC_0427.*已收藏/");
+  await app.press("label:收藏");
+  await app.waitFor("text:/^演示照片 · 1 张$/");
+});
+
 test("android: 批量选用后能撤销", async () => {
   const app = await openDemo("android");
   await app.longPress("label:/照片 DSC_0427/");

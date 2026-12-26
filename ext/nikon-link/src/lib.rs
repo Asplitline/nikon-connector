@@ -1,4 +1,4 @@
-//! 尼康相机连接。TSX 从 `nikon-link` 导入 `Cameras`、`CameraSession`、`MediaCache` 和 `LiveView`。
+//! 尼康相机连接。TSX 从 `nikon-link` 导入 `Cameras`、`CameraSession`、`MediaCache`、`LiveView` 和 `FullView`。
 
 use std::{future::Future, path::PathBuf, rc::Rc};
 
@@ -11,6 +11,7 @@ mod cache;
 mod camera;
 mod error;
 mod exif;
+mod full_view;
 mod jpeg;
 mod link;
 mod live_view;
@@ -30,7 +31,8 @@ fn native(registry: &mut Registry) {
         .module::<Cameras>()
         .class::<CameraSession>()
         .module::<MediaCache>()
-        .register::<LiveView>();
+        .register::<LiveView>()
+        .register::<FullView>();
 }
 
 /// 手机用什么连着相机。
@@ -637,4 +639,38 @@ pub struct LiveViewProps {}
 pub fn LiveView(props: LiveViewProps) -> impl IntoElement {
     let LiveViewProps {} = props;
     live_view::screen(live_view::shared())
+}
+
+/// 放在一张照片上面，和它一样大、左上角对齐。
+#[derive(Debug, Clone, PartialEq, Props)]
+pub struct FullViewProps {
+    /// `fullImage` 给的本机路径。
+    pub path: Prop<String>,
+    /// 照片没放大时的宽，点。
+    pub width: Prop<f64>,
+    /// 放大到几倍。
+    pub zoom: Prop<f64>,
+    /// 现在看得见照片的哪一块；`null` 时什么也不铺，解好的画面留着。
+    pub visible: Prop<Option<FocusArea>>,
+}
+
+/// `FullView` 会报的事。
+#[derive(Debug, Clone, PartialEq, Event)]
+pub enum FullViewEvent {
+    /// 原图解好了，或者确定解不开。
+    Settle,
+}
+
+/// 按原始像素显示全尺寸画面看得见的部分，放到 100% 时屏幕上的一个像素就是文件里的一个。
+/// 还没解好、或者解不开（HEIF）时是空的，下面要垫着普通的图。
+#[component]
+pub fn FullView(props: FullViewProps, cx: Scope<FullViewEvent>) -> impl IntoElement {
+    let FullViewProps {
+        path,
+        width,
+        zoom,
+        visible,
+    } = props;
+    let settled = move || cx.emit(FullViewEvent::Settle);
+    full_view::screen(path, width, zoom, visible, settled)
 }

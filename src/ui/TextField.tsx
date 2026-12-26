@@ -13,6 +13,8 @@ export function TextField(props: {
   /** 最多写多少个字符，到了就写不进去。 */
   maxLength?: number;
   keyboard?: InputProps["keyboardType"];
+  /** 一出现就开始输入，用在用户刚点开它的时候。 */
+  autoFocus?: boolean;
   onChange: (value: string) => void;
   /** 离开输入框时。 */
   onBlur?: () => void;
@@ -34,6 +36,7 @@ export function TextField(props: {
         multiline={props.multiline}
         maxLength={props.maxLength}
         keyboardType={props.keyboard}
+        autoFocus={props.autoFocus}
         returnKeyType={props.onSubmit ? "go" : undefined}
         autoCapitalize={props.keyboard ? "none" : undefined}
         autoCorrect={props.keyboard ? false : undefined}

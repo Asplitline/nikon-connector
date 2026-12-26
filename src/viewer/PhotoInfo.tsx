@@ -16,7 +16,7 @@ import { TextField } from "../ui/TextField";
 /** 一张照片的参数和备注。 */
 export function PhotoInfoSheet(props: { photo: Photo; open: boolean; onClose: () => void }) {
   return (
-    <BottomSheet open={props.open} title={t("details.title")} onClose={props.onClose}>
+    <BottomSheet open={props.open} title={t("viewer.info")} onClose={props.onClose}>
       {/* 拍摄参数会晚一点读到，排在备注上面的话，正在写的输入框会被顶走 */}
       <CommentGroup photo={props.photo} />
       <If when={!isVideo(props.photo)}>

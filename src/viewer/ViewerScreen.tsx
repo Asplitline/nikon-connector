@@ -1,7 +1,6 @@
 import {
   batch,
   cleanup,
-  Clipboard,
   computed,
   effect,
   type KeyEvent,
@@ -17,9 +16,8 @@ import {
 } from "nsh";
 import { t } from "nsh/i18n";
 import save from "../../assets/icons/arrow-down-to-line.svg";
-import saved from "../../assets/icons/circle-check.svg";
-import info from "../../assets/icons/info.svg";
-import { isWide } from "../app/chrome";
+import saved from "../../assets/icons/smartphone-check-fill.svg";
+import { isWide, setViewerBarHeight } from "../app/chrome";
 import { inCurrentTab } from "../app/nav";
 import { formatCount, formatDateTime } from "../domain/format";
 import { cameraImage, capturedAt, type Photo, rawFile } from "../domain/photo";
@@ -30,16 +28,16 @@ import { photoElement } from "../library/PhotoCell";
 import { settings, updateSettings } from "../settings";
 import { sharePreparing } from "../transfer/share";
 import { savedPhotoIds } from "../transfer/transfers";
+import { Divider } from "../ui/Divider";
 import { Floating, FloatingTitle } from "../ui/Floating";
 import { IconButton } from "../ui/IconButton";
-import { moreIcon, shareIcon } from "../ui/icons";
+import { moreIcon } from "../ui/icons";
 import type { MenuSection } from "../ui/menu";
 import { MenuIconButton } from "../ui/MenuIconButton";
 import { StageBar } from "../ui/StageBar";
 import { FOCUS } from "../ui/press";
 import { StagePage } from "../ui/StagePage";
-import { toast } from "../ui/Toast";
-import { MarkBar } from "./MarkBar";
+import { FavoriteButton, RatingStars, VerdictToggles } from "./MarkBar";
 import { PhotoInfoSheet } from "./PhotoInfo";
 import { ZoomPhoto } from "./ZoomPhoto";
 
@@ -73,6 +71,10 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
       setViewedPhoto(order[index]);
     });
   cleanup(() => setViewedPhoto(null));
+
+  // 列表按页的身份记宽度，屏幕外的页转屏后不会重新量。身份带上宽度，转屏后旧宽度才会作废，
+  // 不然前面翻过的页还按竖屏算，一屏就对不上一页
+  const pages = () => order.map((id) => ({ id, width: windowSize().width }));
 
   let list!: ListRef;
   const go = (index: number) => {
@@ -108,7 +110,7 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
       from={source()}
       zoomed={zoomed()}
       bare={!shown()}
-      bar={<If when={photo()}>{(now) => <TopBar photo={now()} index={at()} total={order.length} />}</If>}
+      bar={<If when={photo()}>{(now) => <TopBar photo={now()} index={at()} total={order.length} onInfo={() => showsInfo.set(true)} />}</If>}
       onCovered={onCovered}
       onBack={props.onBack}
     >
@@ -124,8 +126,8 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
           horizontal
           pagingEnabled
           scrollbar={false}
-          each={order}
-          keyExtractor={(id) => id}
+          each={pages()}
+          keyExtractor={(page) => `${page.id}@${page.width}`}
           initialScrollIndex={untracked(at)}
           estimatedItemSize={windowSize().width}
           viewabilityConfig={{ itemVisibleThreshold: 0.51 }}
@@ -135,9 +137,9 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
           }}
           class="absolute inset-0"
         >
-          {(id, index) => (
+          {(page, index) => (
             <View style={{ width: windowSize().width, height: windowSize().height }}>
-              <If when={photoById().get(id())} else={<Gone />}>
+              <If when={photoById().get(page().id)} else={<Gone />}>
                 {(item) => (
                   <ZoomPhoto
                     photo={item()}
@@ -165,11 +167,8 @@ export function ViewerScreen(props: { photoId: string; from?: string; showsInfo:
       <If when={photo()}>
         {(now) => (
           <>
-            <StageBar shown={shown()} edge="bottom">
-              <View class={`items-center ${isWide() ? "flex-row gap-4" : "w-full gap-2"}`} style={{ pointerEvents: "box-none" }}>
-                <MarkBar photo={now()} onMarked={() => settings().autoAdvance && go(at() + 1)} />
-                <Toolbar photo={now()} onInfo={() => showsInfo.set(true)} />
-              </View>
+            <StageBar shown={shown()} edge="bottom" onHeight={setViewerBarHeight}>
+              <Controls photo={now()} onMarked={() => settings().autoAdvance && go(at() + 1)} />
             </StageBar>
             <PhotoInfoSheet photo={now()} open={showsInfo()} onClose={() => showsInfo.set(false)} />
           </>
@@ -188,13 +187,26 @@ function Gone() {
   );
 }
 
-/** 时间、第几张和更多菜单。 */
-function TopBar(props: { photo: Photo; index: number; total: number }) {
+/** 时间、第几张、收藏、存到手机和更多菜单。 */
+function TopBar(props: { photo: Photo; index: number; total: number; onInfo: () => void }) {
   const time = () => {
     const at = capturedAt(props.photo);
     return at ? formatDateTime(at) : null;
   };
+  const sharing = () => sharePreparing() !== null;
+  const isSaved = () => savedPhotoIds().has(props.photo.id);
   const menu = (): MenuSection[] => [
+    {
+      options: [
+        { label: t("viewer.info"), symbol: "info.circle", onSelect: props.onInfo },
+        {
+          label: shareLabel(),
+          symbol: "square.and.arrow.up",
+          disabled: sharing(),
+          onSelect: () => void shareWithFeedback([props.photo]),
+        },
+      ],
+    },
     {
       options: [
         {
@@ -203,14 +215,9 @@ function TopBar(props: { photo: Photo; index: number; total: number }) {
           checked: settings().showFocus,
           onSelect: () => updateSettings({ showFocus: !settings().showFocus }),
         },
-        {
-          label: t("viewer.copyName"),
-          symbol: "doc.on.doc",
-          onSelect: () => void Clipboard.writeText(props.photo.name).then(() => toast(t("viewer.copied"))),
-        },
       ],
     },
-    // 只有一个文件可存时，下面的「存到手机」就够了
+    // 只有一个文件可存时，旁边的「存到手机」就够了
     ...(rawFile(props.photo)
       ? [
           {
@@ -228,45 +235,50 @@ function TopBar(props: { photo: Photo; index: number; total: number }) {
   ];
   return (
     <>
-      <FloatingTitle
-        title={time()}
-        detail={t("viewer.position", { index: formatCount(props.index + 1), total: formatCount(props.total) })}
-      />
-      <Floating stage>
-        <MenuIconButton stage icon={moreIcon} label={t("action.more")} sections={menu()} />
+      <View class="min-w-0 shrink flex-row" style={{ pointerEvents: "none" }}>
+        {/* 右边比左边多两个按钮，补上这两个的宽度，标题才在屏幕正中；字大放不下时先让出它 */}
+        <View class="w-(--hit)" style={{ flexShrink: 1000 }} />
+        <View class="w-(--hit)" style={{ flexShrink: 1000 }} />
+        <FloatingTitle
+          title={time()}
+          detail={t("viewer.position", { index: formatCount(props.index + 1), total: formatCount(props.total) })}
+        />
+      </View>
+      <Floating stage class="flex-row">
+        <FavoriteButton photo={props.photo} />
+        <IconButton
+          stage
+          icon={isSaved() ? saved : save}
+          color={isSaved() ? "stage-success" : undefined}
+          label={t(isSaved() ? "mark.saved" : "action.save")}
+          onPress={() => saveWithFeedback([props.photo])}
+        />
+        <MenuIconButton
+          stage
+          icon={moreIcon}
+          label={sharing() ? `${t("action.more")}, ${shareLabel()}` : t("action.more")}
+          sections={menu()}
+          busy={sharing()}
+        />
       </Floating>
     </>
   );
 }
 
-function Toolbar(props: { photo: Photo; onInfo: () => void }) {
-  const isSaved = () => savedPhotoIds().has(props.photo.id);
+/** 底部的一块，只放判断去留要用的：星一排，选用、弃用一排。横着拿时并成一行。 */
+function Controls(props: { photo: Photo; onMarked: () => void }) {
   return (
-    <View
-      class={`flex-row ${isWide() ? "gap-3" : "w-full max-w-md justify-between"}`}
-      style={{ pointerEvents: "box-none" }}
-    >
-      <Floating stage>
-        <IconButton
-          stage
-          icon={shareIcon}
-          label={shareLabel()}
-          busy={sharePreparing() !== null}
-          onPress={() => void shareWithFeedback([props.photo])}
-        />
-      </Floating>
-      <Floating stage>
-        <IconButton
-          stage
-          icon={isSaved() ? saved : save}
-          color={isSaved() ? "stage-success" : undefined}
-          label={isSaved() ? t("mark.saved") : t("action.save")}
-          onPress={() => saveWithFeedback([props.photo])}
-        />
-      </Floating>
-      <Floating stage>
-        <IconButton stage icon={info} label={t("viewer.info")} onPress={props.onInfo} />
-      </Floating>
-    </View>
+    <Floating stage shape="panel" class={isWide() ? "max-w-full flex-row items-center p-2" : "w-full max-w-md gap-1 p-2"}>
+      <View class={isWide() ? "w-60 shrink" : "w-full"}>
+        <RatingStars photo={props.photo} onMarked={props.onMarked} />
+      </View>
+      <If when={isWide()}>
+        <Divider stage class="mx-2 my-1" />
+      </If>
+      {/* 和多选时的操作条同一个顺序 */}
+      <View role="toolbar" class={`flex-row gap-2 ${isWide() ? "w-54 shrink" : "w-full"}`}>
+        <VerdictToggles photo={props.photo} onMarked={props.onMarked} />
+      </View>
+    </Floating>
   );
 }

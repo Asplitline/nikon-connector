@@ -24,7 +24,7 @@ export function ActionBar(props: { shown: boolean; children: JSX.Element }) {
         paddingBottom: ANDROID ? 0 : Math.max(safeArea().bottom, 12),
       }}
     >
-      <Floating bar={ANDROID} class={ANDROID ? "" : "w-full max-w-md self-center"}>
+      <Floating shape={ANDROID ? "bar" : undefined} class={ANDROID ? "" : "w-full max-w-md self-center"}>
         <View
           role="toolbar"
           class="w-full max-w-xl flex-row items-stretch self-center px-2"
@@ -45,7 +45,7 @@ export function ActionBarItem(props: { icon: ImageAsset; label: string; disabled
       disabled={props.disabled}
       accessibilityLabel={props.label}
       android={ripple()}
-      class={`flex-1 items-center justify-center gap-1 overflow-hidden rounded-2xl disabled:opacity-40 ${PRESS}`}
+      class={`min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-2xl disabled:opacity-40 ${PRESS}`}
     >
       <Icon src={props.icon} />
       <Text maxFontSizeMultiplier={TIGHT_TEXT} class="truncate text-xs font-medium text-foreground">

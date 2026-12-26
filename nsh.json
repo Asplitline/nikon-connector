@@ -5,6 +5,7 @@
   "build": 1,
   "icon": {
     "ios": "assets/app-icon.png",
+    "macos": "assets/app-icon-macos.svg",
     "android": {
       "foreground": "assets/app-icon-foreground.png",
       "background": "#fbba1b",
@@ -22,7 +23,6 @@
   "capabilities": {
     "fs": { "read": ["${cacheDir}"] },
     "share": true,
-    "clipboard": true,
     "application": true,
     "statusBar": true
   },

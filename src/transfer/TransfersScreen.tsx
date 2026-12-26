@@ -15,6 +15,7 @@ import { shareWithFeedback } from "../library/actions";
 import { photoImage } from "../library/images";
 import { photoById, readFailure, verifiedLink } from "../library/library";
 import { MOTION } from "../theme/motion";
+import { StatusWash } from "../ui/BarWash";
 import { Button } from "../ui/Button";
 import { confirmDestructive } from "../ui/confirm";
 import { behindBar, PAGE_FADE } from "../ui/edges";
@@ -25,6 +26,7 @@ import { shareIcon } from "../ui/icons";
 import { Card, GroupTitle } from "../ui/List";
 import { MediaRow } from "../ui/MediaRow";
 import { Page } from "../ui/Page";
+import { PageTitle } from "../ui/PageTitle";
 import { type Section, transferRows } from "./rows";
 import {
   canRetry,
@@ -32,6 +34,7 @@ import {
   isReady,
   nextTransfer,
   pendingCount,
+  removeFailed,
   removeTransfer,
   retryTransfers,
   type Transfer,
@@ -45,8 +48,9 @@ const ROW_HEIGHT = 68;
 /** 存到手机的进度和结果。 */
 export function TransfersScreen() {
   return (
-    <Page title={t("tabs.transfers")} tabBar={tabBarHeight()} grouped>
+    <Page title={t("tabs.transfers")} tabBar={tabBarHeight()} ownHeader grouped>
       <TransferList />
+      <StatusWash />
     </Page>
   );
 }
@@ -72,7 +76,12 @@ function TransferList() {
       contentClass="w-full max-w-xl self-center"
       contentStyle={{ paddingHorizontal: 16, paddingBottom: behindBar(tabBarHeight()) + 24 }}
       fadingEdgeLength={PAGE_FADE}
-      header={<Summary />}
+      header={
+        <>
+          <PageTitle title={t("tabs.transfers")} />
+          <Summary />
+        </>
+      }
       empty={
         <View style={{ minHeight: emptyHeight() }}>
           <EmptyState icon={save} title={t("transfer.emptyTitle")} body={t("transfer.emptyBody")} />
@@ -128,6 +137,16 @@ function SectionTitle(props: { section: Section }) {
     verifiedLink() !== null && !transfersStalled() && (transferProgress() !== null || nextTransfer() !== undefined);
   const title = () => t(props.section === "running" && !moving() ? "transfer.waiting" : `transfer.${props.section}`);
   const retryable = () => transfers().flatMap((item) => (canRetry(item) ? [item.id] : []));
+  const failed = () => transfers().filter((item) => item.state === "failed");
+  const removeAll = async () => {
+    const ids = failed().map((item) => item.id);
+    const sure = await confirmDestructive({
+      title: t("transfer.removeTitle"),
+      body: t("transfer.removeNote"),
+      action: t("action.remove"),
+    });
+    if (sure) removeFailed(ids);
+  };
   const clear = async () => {
     const sure = await confirmDestructive({
       title: t("transfer.clearTitle"),
@@ -148,6 +167,10 @@ function SectionTitle(props: { section: Section }) {
           onPress={() => retryTransfers(retryable())}
           class="-my-1.5"
         />
+      </If>
+      {/* 还有能重试的就先重试；再试都没用的才一起去掉 */}
+      <If when={props.section === "failed" && failed().length > 1 && retryable().length === 0}>
+        <Button variant="plain" size="sm" label={t("action.removeAll")} onPress={() => void removeAll()} class="-my-1.5" />
       </If>
       <If when={props.section === "saved"}>
         <Button variant="plain" size="sm" label={t("transfer.clear")} onPress={() => void clear()} class="-my-1.5" />

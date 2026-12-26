@@ -41,6 +41,7 @@ export const markWith = (values: Partial<Mark>): Mark => ({
   rating: 0,
   verdict: null,
   comment: "",
+  favorite: false,
   cameraComment: null,
   edited: {},
   seen: { rating: {}, comment: {} },

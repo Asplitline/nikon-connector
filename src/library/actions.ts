@@ -1,17 +1,19 @@
+import { computed } from "nsh";
 import { t } from "nsh/i18n";
-import { openTab } from "../app/nav";
+import { currentTab, openTab } from "../app/nav";
 import { isDemo } from "../camera/demo";
 import type { Verdict } from "../domain/mark";
-import { capturedAt, formatBadge, type Photo } from "../domain/photo";
+import { capturedAt, formatBadge, isRawVideo, type Photo } from "../domain/photo";
 import { formatDateTime } from "../domain/format";
 import { haptic } from "../lib/haptics";
 import { type SaveFormat, settings, updateSettings } from "../settings";
 import { sharePhotos, sharePreparing } from "../transfer/share";
-import { savedPhotoIds, saveToPhone } from "../transfer/transfers";
+import { savedPhotoIds, saveStatus, saveToPhone } from "../transfer/transfers";
 import type { MenuSection } from "../ui/menu";
-import { toast } from "../ui/Toast";
+import { toast, type ToastAction } from "../ui/Toast";
+import { visiblePhotos } from "./browse";
 import { verifiedLink } from "./library";
-import { mark, rememberVerdicts, setVerdict } from "./marks";
+import { mark, rememberVerdicts, setFavorite, setVerdict } from "./marks";
 
 /** 演示照片没有原文件可存、可分享，说一声就停下。 */
 function stopForDemo(): boolean {
@@ -20,11 +22,18 @@ function stopForDemo(): boolean {
   return true;
 }
 
+/** 提示上去传输页的按钮；人已经在那个标签里就不给。 */
+export const viewTransfers = (): ToastAction => ({
+  label: t("action.view"),
+  onPress: () => openTab("transfers"),
+  available: () => currentTab() !== "transfers",
+});
+
 /** 排进传输，再告诉用户排上了没有。返回排上了没有。 */
 export function saveWithFeedback(photos: readonly Photo[], format?: SaveFormat): boolean {
   if (stopForDemo()) return false;
   const { added: count, refused } = saveToPhone(photos, format);
-  const action = { label: t("action.view"), onPress: () => openTab("transfers") };
+  const action = viewTransfers();
   if (count === 0) {
     if (refused > 0) toast(t("save.rawVideo"), { kind: "info" });
     else toast(t("save.already"), { kind: "info", action });
@@ -34,6 +43,12 @@ export function saveWithFeedback(photos: readonly Photo[], format?: SaveFormat):
   toast(t(refused > 0 ? "save.queuedPartly" : verifiedLink() ? "save.queued" : "save.queuedOffline", { count }), { action });
   return true;
 }
+
+/** 筛出来的这些存到哪一步了。 */
+export const keepers = computed(() => saveStatus(visiblePhotos()));
+
+/** 把筛出来还没存的一次存完。存不进相册的视频也带上，提示里会说明。 */
+export const saveKeepers = () => saveWithFeedback([...keepers().left, ...visiblePhotos().filter(isRawVideo)]);
 
 /** 分享按钮上的字，原图还在取时说取到第几张了。 */
 export function shareLabel(): string {
@@ -73,7 +88,7 @@ export const starsLabel = (rating: number) =>
 
 /** 读屏念出来的一张照片：名字、时间，再加上角标上的内容。 */
 export function photoLabel(photo: Photo): string {
-  const { rating, verdict } = mark(photo.id);
+  const { rating, verdict, favorite } = mark(photo.id);
   const time = capturedAt(photo);
   return [
     t("viewer.photo", { name: photo.name }),
@@ -81,6 +96,7 @@ export function photoLabel(photo: Photo): string {
     formatBadge(photo),
     rating > 0 && starsLabel(rating),
     verdict && t(`mark.${verdict}`),
+    favorite && t("mark.favorited"),
     savedPhotoIds().has(photo.id) && t("mark.saved"),
   ]
     .filter(Boolean)
@@ -89,7 +105,7 @@ export function photoLabel(photo: Photo): string {
 
 /** iOS 长按一张照片出的菜单。 */
 export function photoMenu(photo: Photo): MenuSection[] {
-  const { verdict } = mark(photo.id);
+  const { verdict, favorite } = mark(photo.id);
   const toggle = (next: Verdict) => {
     const value = verdict === next ? null : next;
     setVerdict([photo.id], value);
@@ -98,8 +114,13 @@ export function photoMenu(photo: Photo): MenuSection[] {
   return [
     {
       options: [
-        { label: t(verdict === "picked" ? "mark.unpick" : "mark.pick"), symbol: "flag", onSelect: () => toggle("picked") },
-        { label: t(verdict === "rejected" ? "mark.unreject" : "mark.reject"), symbol: "xmark", onSelect: () => toggle("rejected") },
+        { label: t(verdict === "picked" ? "mark.unpick" : "mark.pick"), symbol: "hand.thumbsup", onSelect: () => toggle("picked") },
+        { label: t(verdict === "rejected" ? "mark.unreject" : "mark.reject"), symbol: "hand.thumbsdown", onSelect: () => toggle("rejected") },
+        {
+          label: t(favorite ? "mark.unfavorite" : "mark.favorite"),
+          symbol: favorite ? "heart.slash" : "heart",
+          onSelect: () => setFavorite([photo.id], !favorite),
+        },
       ],
     },
     {

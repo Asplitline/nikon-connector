@@ -159,7 +159,7 @@ impl Drop for Named<'_> {
     }
 }
 
-/// 相机不带时区，按手机当前时区理解。
+/// 相机不带时区，按这台设备当前的时区理解。
 fn date(text: &str) -> Option<Retained<NSDate>> {
     let formatter = NSDateFormatter::new();
     // 不固定 locale 的话，用户把系统改成 12 小时制或佛历时会解析错。

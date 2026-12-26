@@ -13,8 +13,8 @@ export interface LinkFailure {
 export type Connection =
   /** `failure` 是上一次连接为什么没成或者断了；没试过、主动断开的是 `null`。 */
   | { phase: "offline"; failure: LinkFailure | null }
-  /** `quiet` 是应用自己在重连，不是用户点的。 */
-  | { phase: "connecting"; via: LinkKind; quiet: boolean }
+  /** `quiet` 是应用自己在重连，不是用户点的。`failure` 是上一次没连上的原因，再试的时候也留着，好照着检查。 */
+  | { phase: "connecting"; via: LinkKind; quiet: boolean; failure: LinkFailure | null }
   | { phase: "connected"; link: CameraLink };
 
 const PTP_IP_PORT = 15740;
@@ -112,12 +112,20 @@ function lose(link: CameraLink): void {
   recover(RECOVER_MS);
 }
 
+/** 这次连接要接着显示的上一次失败。自己重连时，刚断线的不算；用户换了连接方式的也不算。 */
+function keptFailure(via: LinkKind, quiet: boolean): LinkFailure | null {
+  const now = untracked(state);
+  if (now.phase === "connected" || !now.failure) return null;
+  return (quiet ? now.failure.code !== "CAMERA_LOST" : now.failure.via === via) ? now.failure : null;
+}
+
 /** 反复试到连上、被拒绝、过了 `searchMs`，或者被别的操作顶掉。 */
 async function dial(via: LinkKind, quiet: boolean, searchMs: number, open: () => Promise<CameraLink>): Promise<void> {
+  const failure = keptFailure(via, quiet);
   letGo();
   const mine = attempt;
   const deadline = Date.now() + searchMs;
-  state.set({ phase: "connecting", via, quiet });
+  state.set({ phase: "connecting", via, quiet, failure });
   for (;;) {
     try {
       const link = await open();
@@ -134,8 +142,8 @@ async function dial(via: LinkKind, quiet: boolean, searchMs: number, open: () =>
       if (mine !== attempt) return;
       // 相机还没放开上一次的连接时会说忙，和没找到一样接着试
       if ((code !== "CAMERA_UNREACHABLE" && code !== "CAMERA_BUSY") || Date.now() >= deadline) {
-        // 自己重连没找到相机很平常，不当成错误说
-        state.set({ phase: "offline", failure: quiet && code === "CAMERA_UNREACHABLE" ? null : { code, via } });
+        // 自己重连没找到相机很平常，不当成新的错误说
+        state.set({ phase: "offline", failure: quiet && code === "CAMERA_UNREACHABLE" ? failure : { code, via } });
         return;
       }
     }
@@ -149,9 +157,17 @@ export function connectWifi(): Promise<void> {
   return dial("wifi", false, SEARCH_MS, () => Cameras.connectWifi(target()));
 }
 
-export function connectUsb(id: string): Promise<void> {
+function connectUsb(id: string): Promise<void> {
   wanted = true;
   return dial("usb", false, 0, () => Cameras.connectUsb(id));
+}
+
+/** 连插着的那台；线没插着就直接说没找到。 */
+export async function connectCable(): Promise<void> {
+  const cable = plugged().at(0);
+  if (cable) return connectUsb(cable.id);
+  letGo();
+  state.set({ phase: "offline", failure: { code: "CAMERA_UNREACHABLE", via: "usb" } });
 }
 
 /** 停止正在进行的连接，或者断开当前相机。 */
@@ -179,13 +195,11 @@ function lookAgain(): void {
   if (now.phase === "offline" || (now.phase === "connecting" && now.quiet)) recover(RETURN_MS);
 }
 
-/** 用户下拉刷新或点「重新连接」，按上次的方式连。 */
+/** 用户下拉刷新或点「重新连接」，按上次的方式连；已经在按用户说的找了就不打断。 */
 export async function reconnect(): Promise<void> {
-  if (settings().camera?.link !== "usb") return connectWifi();
-  const cable = plugged().at(0);
-  if (cable) return connectUsb(cable.id);
-  // 线没插着，没什么可试的
-  state.set({ phase: "offline", failure: { code: "CAMERA_UNREACHABLE", via: "usb" } });
+  const now = state();
+  if (now.phase === "connecting" && !now.quiet) return;
+  return settings().camera?.link === "usb" ? connectCable() : connectWifi();
 }
 
 /** 在 App 根上调用一次，设置读好之后。 */

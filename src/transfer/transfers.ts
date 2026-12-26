@@ -57,7 +57,7 @@ export interface TransferProgress {
 
 const KEY = "transfers";
 const ALBUM = "Nikon Connector";
-/** 已存好的记录最多留多少条，格子上的「已存」也靠它。 */
+/** 已经不在这张卡上的照片，存好的记录最多留多少条。还在卡上的都留着：「已存」和要不要再存都靠它。 */
 const HISTORY = 2000;
 /** 传了这么久之后的速度才拿来估时间。 */
 const SETTLE_MS = 1000;
@@ -181,6 +181,10 @@ function has(rows: ReadonlyMap<string, Transfer>, id: string): boolean {
   return old !== undefined && old.state !== "failed" && !(old.state === "saved" && outgrown(old));
 }
 
+/** 这一条要的每种内容，都另有一条在排或者存过了。 */
+const contentCovered = (rows: ReadonlyMap<string, Transfer>, item: Transfer) =>
+  kindsOf(item).every((kind) => has(rows, `${item.photoId}#${kind}`));
+
 /** 换了格式又点一次存：两次要的都存。 */
 const withFormat = (row: Transfer, awaitsRaw: Transfer["awaitsRaw"]): Transfer =>
   row.awaitsRaw === awaitsRaw ? row : { ...row, awaitsRaw: "both" };
@@ -204,7 +208,7 @@ function append(all: readonly Transfer[], more: readonly Transfer[]): Transfer[]
     const jpeg = rows.get(`${item.photoId}#jpeg`);
     if (old && has(rows, item.id)) {
       rows.set(item.id, withFormat(old, item.awaitsRaw));
-    } else if (kindsOf(item).every((kind) => has(rows, `${item.photoId}#${kind}`))) {
+    } else if (contentCovered(rows, item)) {
       // 在排的这条 JPEG 可能打算等 RAW 到了就让位，现在点名要它了
       if (jpeg && kindsOf(item).includes("jpeg")) rows.set(jpeg.id, withFormat(jpeg, undefined));
     } else {
@@ -247,6 +251,40 @@ function decide(all: readonly Transfer[]): Transfer[] {
     }
   }
   return append(rest, decided);
+}
+
+/** 这些照片存得怎么样了。 */
+export interface SaveStatus {
+  /** 现在点存会新加的，没传成、还能再试的也算。 */
+  left: readonly Photo[];
+  /** 有正在排的。 */
+  pending: boolean;
+  /** 有系统相册不收的，再存也没用。 */
+  refused: boolean;
+}
+
+/** 列表没读全时只按已经读到的文件算：存过的不会又变成没存。 */
+export function saveStatus(photos: readonly Photo[], format: SaveFormat = settings().saveFormat): SaveStatus {
+  const rows = rowsById(items());
+  const rejected = ({ id }: Transfer) => rows.get(id)?.state === "failed" && rows.get(id)?.failure === "UNSUPPORTED";
+  // 列表刚读全、还没轮到定文件的，也是已经在排。别的相机记下的不算，在这台上不会传
+  const queued = (photo: Photo) => {
+    const id = undecidedId(photo.id, format);
+    return has(rows, id) && rows.get(id)?.serial === libraryOwner();
+  };
+  const missing = photos.flatMap((photo) =>
+    queued(photo)
+      ? []
+      : transfersOf(photo, format)
+          .filter((item) => !has(rows, item.id) && !contentCovered(rows, item))
+          .map((item) => ({ photo, rejected: rejected(item) })),
+  );
+  const ids = new Set(photos.map((photo) => photo.id));
+  return {
+    left: [...new Set(missing.flatMap((item) => (item.rejected ? [] : [item.photo])))],
+    pending: items().some((item) => (item.state === "waiting" || item.state === "saving") && ids.has(item.photoId)),
+    refused: photos.some(isRawVideo) || missing.some((item) => item.rejected),
+  };
 }
 
 /** 排进队列，已经在排或者已经存过的不重复加。返回新加了几张照片，以及有几段视频存不进相册。 */
@@ -293,6 +331,14 @@ export function removeTransfer(id: string): void {
     dropPartial(item);
   }
   change((all) => all.filter((other) => other.id !== id));
+}
+
+/** 一次去掉几条没传成的。别的状态的不动：问用户的时候可能又重试了。 */
+export function removeFailed(ids: readonly string[]): void {
+  const wanted = new Set(ids);
+  const gone = (item: Transfer) => item.state === "failed" && wanted.has(item.id);
+  items().filter(gone).forEach(dropPartial);
+  change((all) => all.filter((item) => !gone(item)));
 }
 
 /** 只清记录，相册里的照片不动。 */
@@ -415,6 +461,13 @@ async function saveOne(link: CameraLink, item: Transfer): Promise<Outcome> {
   }
 }
 
+/** 传完一轮清一次旧记录。 */
+export function trimHistory(all: readonly Transfer[]): readonly Transfer[] {
+  const old = all.filter((item) => item.state === "saved" && !photoById().has(item.photoId));
+  const extra = new Set(old.slice(0, Math.max(0, old.length - HISTORY)));
+  return extra.size > 0 ? all.filter((item) => !extra.has(item)) : all;
+}
+
 /** 把当前这台相机能传的一条条传完。重复调用没关系。 */
 export async function runTransfers(): Promise<void> {
   if (running) return;
@@ -447,10 +500,7 @@ export async function runTransfers(): Promise<void> {
   if (finished.length === 0 || items().some((item) => item.state === "waiting" && item.serial === serial)) return;
   const done = [...new Map(finished.map((photo) => [photo.id, photo])).values()];
   finished = [];
-  change((all) => {
-    const saved = all.filter((item) => item.state === "saved");
-    const extra = new Set(saved.slice(0, Math.max(0, saved.length - HISTORY)).map((item) => item.id));
-    return extra.size > 0 ? all.filter((item) => !extra.has(item.id)) : all;
-  });
+  // 列表没读全时分不清哪些还在卡上，下次再清
+  if (catalogComplete()) change(trimHistory);
   onDone(done);
 }

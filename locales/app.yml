@@ -49,6 +49,24 @@ action.selectAll:
 action.deselectAll:
   zh-Hans: 取消全选
   en: Deselect all
+action.selectDay:
+  zh-Hans: 选这天
+  en: Select day
+action.deselectDay:
+  zh-Hans: 不选这天
+  en: Deselect day
+action.selectGroup:
+  zh-Hans: 选这组
+  en: Select group
+action.deselectGroup:
+  zh-Hans: 不选这组
+  en: Deselect group
+action.selectNamed:
+  zh-Hans: "选 %{name}的 %{count} 张"
+  en: "Select %{name} (%{count})"
+action.deselectNamed:
+  zh-Hans: "不选 %{name}的 %{count} 张"
+  en: "Deselect %{name} (%{count})"
 action.clearFilters:
   zh-Hans: 清除筛选
   en: Clear filters
@@ -73,10 +91,16 @@ action.resizePanel:
 action.remove:
   zh-Hans: 移除
   en: Remove
+action.removeAll:
+  zh-Hans: 全部移除
+  en: Remove all
 
 source.count:
   zh-Hans: "%{camera} · %{count} 张"
   en: "%{camera} · %{count} on card"
+source.filtered:
+  zh-Hans: "%{camera} · %{count} 张"
+  en: "%{camera} · %{count} shown"
 source.reading:
   zh-Hans: "正在读取 %{done} / %{total}"
   en: "Reading %{done} of %{total}"
@@ -141,12 +165,48 @@ library.noDate:
 library.count:
   zh-Hans: "%{count} 张"
   en: "%{count}"
+library.countSaved:
+  zh-Hans: "%{count} 张，已存 %{saved} 张"
+  en: "%{count}, %{saved} saved"
+library.dayCount:
+  zh-Hans: "%{weekday}，%{count} 张"
+  en: "%{weekday} · %{count}"
+library.saveCount:
+  zh-Hans: "存 %{count} 张"
+  en: "Save %{count}"
+library.queuedShort:
+  zh-Hans: 已排队
+  en: Queued
+library.savedShort:
+  zh-Hans: 已存
+  en: Saved
+library.showTabs:
+  zh-Hans: 显示标签栏
+  en: Show tab bar
+library.selectRange:
+  zh-Hans: 选一批
+  en: Select several
+library.saveKeepers:
+  zh-Hans: 全部存到手机
+  en: Save all to phone
+library.keepersQueued:
+  zh-Hans: 已加入传输
+  en: In Transfers
+library.keepersPartly:
+  zh-Hans: 能存的已存好
+  en: Supported saved
 library.selected:
   zh-Hans: "已选 %{count} 张"
   en: "%{count} selected"
 library.conflicts:
   zh-Hans: "%{count} 条备注待确认"
   en: "Comments to review: %{count}"
+library.zoomIn:
+  zh-Hans: 放大
+  en: Zoom in
+library.zoomOut:
+  zh-Hans: 缩小
+  en: Zoom out
 library.selectHint:
   zh-Hans: 选择照片
   en: Select photos
@@ -157,6 +217,9 @@ filter.title:
 filter.marks:
   zh-Hans: 标记
   en: Marks
+filter.quickAll:
+  zh-Hans: 全部
+  en: All
 filter.format:
   zh-Hans: 格式
   en: Format
@@ -175,6 +238,9 @@ filter.mark.picked:
 filter.mark.rejected:
   zh-Hans: 弃用
   en: Rejected
+filter.mark.favorite:
+  zh-Hans: 收藏
+  en: Favorites
 filter.mark.stars3:
   zh-Hans: 3 星以上
   en: 3 stars and up
@@ -227,6 +293,15 @@ mark.unreject:
 mark.rejected:
   zh-Hans: 已弃用
   en: Rejected
+mark.favorite:
+  zh-Hans: 收藏
+  en: Favorite
+mark.unfavorite:
+  zh-Hans: 取消收藏
+  en: Unfavorite
+mark.favorited:
+  zh-Hans: 已收藏
+  en: Favorite
 mark.stars:
   zh-Hans: "%{count} 星"
   en: "%{count} stars"
@@ -291,14 +366,8 @@ viewer.position:
   zh-Hans: "%{index} / %{total}"
   en: "%{index} of %{total}"
 viewer.info:
-  zh-Hans: 参数
-  en: Info
-viewer.copyName:
-  zh-Hans: 复制文件名
-  en: Copy file name
-viewer.copied:
-  zh-Hans: 已复制文件名
-  en: File name copied
+  zh-Hans: 参数和备注
+  en: Info and note
 viewer.showFocus:
   zh-Hans: 显示对焦点
   en: Show focus point
@@ -327,9 +396,6 @@ viewer.photo:
   zh-Hans: "照片 %{name}"
   en: "Photo %{name}"
 
-details.title:
-  zh-Hans: 照片参数
-  en: Photo info
 details.capturedAt:
   zh-Hans: 拍摄时间
   en: Captured
@@ -340,7 +406,7 @@ details.lens:
   zh-Hans: 镜头
   en: Lens
 details.focalLength:
-  zh-Hans: 焦段
+  zh-Hans: 焦距
   en: Focal length
 details.aperture:
   zh-Hans: 光圈
@@ -406,6 +472,12 @@ transfer.clearTitle:
 transfer.clearNote:
   zh-Hans: 相册里的照片不会删除，照片上的「已存」标记会去掉。
   en: Photos stay in your library. Their saved marks are removed.
+transfer.removeTitle:
+  zh-Hans: 移除没传成的记录？
+  en: Remove the items that weren't saved?
+transfer.removeNote:
+  zh-Hans: 这些再试也传不了。只去掉这里的记录，相机和相册里的照片都不动。
+  en: Trying again won't save these. Only this list changes. Photos on the camera and in your library stay.
 transfer.emptyTitle:
   zh-Hans: 还没有存过照片
   en: Nothing saved yet
@@ -498,102 +570,27 @@ failure.SAVE_FAILED:
   zh-Hans: 没能存进相册
   en: Could not save to your photo library
 
-connect.via:
-  zh-Hans: 连接方式
-  en: Connection
 connect.wifi:
   zh-Hans: Wi-Fi
   en: Wi-Fi
-connect.cable:
-  zh-Hans: 数据线
-  en: Cable
-connect.step:
-  zh-Hans: "第 %{count} 步"
-  en: "Step %{count}"
-connect.stepDone:
-  zh-Hans: "第 %{count} 步，已完成"
-  en: "Step %{count}, done"
-connect.wifiCameraTitle:
-  zh-Hans: 打开相机的 Wi-Fi
-  en: Turn on the camera's Wi-Fi
-connect.wifiCameraBody:
-  zh-Hans: "相机上依次选：网络菜单 → 连接至智能设备 → Wi-Fi 连接（AP mode）→ 建立 Wi-Fi 连接。"
-  en: "On the camera: Network menu → Connect to smart device → Wi-Fi connection (AP mode) → Establish Wi-Fi connection."
-connect.wifiJoinTitle:
-  zh-Hans: 手机加入相机的网络
-  en: Join the camera's network
-connect.wifiJoinBodyIos:
-  zh-Hans: 打开「设置 → 无线局域网」，选相机屏幕上显示的名称，密码也在那里。
-  en: "Open Settings → Wi-Fi and choose the name shown on the camera. Its password is there too."
-connect.wifiJoinBodyAndroid:
-  zh-Hans: 选相机屏幕上显示的名称，密码也在那里。系统提示没有互联网时，选继续使用。
-  en: "Choose the name shown on the camera. Its password is there too. If the phone warns about no internet, stay connected."
 connect.wifiSettings:
   zh-Hans: 打开 Wi-Fi 设置
   en: Open Wi-Fi settings
-connect.wifiReturnTitle:
-  zh-Hans: 回到这里
-  en: Come back here
-connect.wifiReturnBody:
-  zh-Hans: 会自动连接。相机要是弹出确认，选「确定」。
-  en: "It connects on its own. If the camera asks to confirm, choose OK."
-connect.localNetwork:
-  zh-Hans: 第一次连接时 iPhone 会问能不能访问本地网络，要选「允许」。
-  en: "The first time, iPhone asks about devices on your local network. Choose Allow."
-connect.cableCameraTitle:
-  zh-Hans: 相机选「MTP/PTP」
-  en: Set the camera to MTP/PTP
-connect.cableCameraBody:
-  zh-Hans: "相机上依次选：网络菜单 → USB → MTP/PTP。"
-  en: "On the camera: Network menu → USB → MTP/PTP."
-connect.cablePlugTitle:
-  zh-Hans: 插上数据线并打开相机
-  en: Plug in the cable and turn the camera on
-connect.cablePlugBody:
-  zh-Hans: 要用能传数据的线，只能充电的线不行。
-  en: Use a data cable. Charge-only cables do not work.
-connect.cableAllowTitle:
-  zh-Hans: 允许访问
-  en: Allow access
-connect.cableAllowBody:
-  zh-Hans: 手机弹出询问时选「允许」，然后会自动连接。
-  en: "Choose Allow when the phone asks, and it connects on its own."
-connect.cableUnavailable:
-  zh-Hans: 这部手机不支持用数据线连接相机。
-  en: This phone cannot connect to a camera by cable.
 connect.connecting:
   zh-Hans: 正在找相机…
   en: Looking for the camera…
-connect.now:
-  zh-Hans: 连接
-  en: Connect
-connect.idle:
-  zh-Hans: 还没连上
-  en: Not connected yet
-connect.wifiMissingIos:
-  zh-Hans: 确认手机已经加入相机的 Wi-Fi，相机屏幕还亮着，系统设置里本 App 的「本地网络」也开着。
-  en: "Check that the phone is on the camera's Wi-Fi, the camera is awake, and Local Network is on for this app in Settings."
-connect.wifiMissingAndroid:
-  zh-Hans: 确认手机已经加入相机的 Wi-Fi，相机屏幕还亮着。
-  en: "Check that the phone is on the camera's Wi-Fi and the camera is awake."
 connect.wifiRefused:
   zh-Hans: 在相机上退出当前的连接画面，重新建立一次 Wi-Fi 连接。
   en: "On the camera, leave the connection screen and establish the Wi-Fi connection again."
-connect.cableRetry:
-  zh-Hans: 看看数据线松没松，相机是不是休眠了。重新插上会自动连接。
-  en: "Check that the cable is firmly in and the camera is awake. Plug it in again to connect."
 connect.cableDeniedIos:
-  zh-Hans: 在系统设置里允许本 App 使用相机，再试一次。
-  en: "Turn on Camera for this app in Settings, then try again."
+  zh-Hans: 在系统设置里允许本 App 使用相机。
+  en: "Turn on Camera for this app in Settings."
 connect.cableDeniedAndroid:
-  zh-Hans: 再点一次「连接」，手机弹出询问时选「允许」或「确定」。
-  en: "Tap Connect again and allow access when the phone asks."
-connect.cableUnsupported:
-  zh-Hans: 相机的 USB 要选「MTP/PTP」。
-  en: Set USB on the camera to MTP/PTP.
-connect.advanced:
-  zh-Hans: 高级
-  en: Advanced
+  zh-Hans: 点下面的「重试」，手机弹出询问时选「允许」或「确定」。
+  en: "Tap Try again below and allow access when the phone asks."
+connect.cableWaiting:
+  zh-Hans: 插好后会自动连接。
+  en: "It connects on its own once the cable is in."
 connect.address:
   zh-Hans: 相机地址
   en: Camera address
@@ -603,6 +600,234 @@ connect.addressNote:
 connect.resetAddress:
   zh-Hans: 恢复默认地址
   en: Reset address
+connect.now:
+  zh-Hans: 连接
+  en: Connect
+connect.confirm:
+  zh-Hans: "相机要是弹出确认，选「确定」。"
+  en: "If the camera asks to confirm, choose OK."
+
+guide.onCamera:
+  zh-Hans: "在相机上"
+  en: "On the camera"
+guide.onPhone:
+  zh-Hans: "在手机上"
+  en: "On the phone"
+guide.onBoth:
+  zh-Hans: "在相机和手机上"
+  en: "On the camera and phone"
+guide.position:
+  zh-Hans: "第 %{count} 步，共 %{total} 步"
+  en: "Step %{count} of %{total}"
+guide.next:
+  zh-Hans: "下一步"
+  en: "Next"
+guide.back:
+  zh-Hans: "上一步"
+  en: "Back"
+guide.connect:
+  zh-Hans: "好了，连接"
+  en: "Done, connect"
+guide.skip:
+  zh-Hans: "已就绪，连接"
+  en: "Ready, connect"
+guide.useCable:
+  zh-Hans: "改用数据线连接"
+  en: "Use a cable instead"
+guide.useWifi:
+  zh-Hans: "改用 Wi-Fi 连接"
+  en: "Use Wi-Fi instead"
+guide.goBack:
+  zh-Hans: "回到第 %{count} 步"
+  en: "Go back to step %{count}"
+guide.menuTitle:
+  zh-Hans: "按相机的 MENU 键"
+  en: "Press MENU on the camera"
+guide.menuBody:
+  zh-Hans: "在相机背面，屏幕右边，OK 键的下方。"
+  en: "It is on the back, right of the screen and below the OK button."
+guide.networkTitle:
+  zh-Hans: "选左边倒数第二个图标"
+  en: "Choose the second icon from the bottom"
+guide.networkBody:
+  zh-Hans: "按左方向键移到最左边那一排，往下找到小地球，再按右方向键进去。这就是「网络菜单」。"
+  en: "Press left to reach the column of icons, go down to the globe, then press right. This is the Network menu."
+guide.smartDeviceTitle:
+  zh-Hans: "选「连接至智能设备」"
+  en: "Choose Connect to smart device"
+guide.smartDeviceBody:
+  zh-Hans: "从上往下第 3 项，按 OK 进去。"
+  en: "It is the 3rd item. Press OK to open it."
+guide.apModeTitle:
+  zh-Hans: "选「Wi-Fi连接 (AP mode)」"
+  en: "Choose Wi-Fi connection (AP mode)"
+guide.apModeBody:
+  zh-Hans: "也是第 3 项。下面紧挨着的 STA mode 很像，别选错。"
+  en: "Also the 3rd item. STA mode right below it looks similar, so check the name."
+guide.establishTitle:
+  zh-Hans: "选「建立Wi-Fi连接」"
+  en: "Choose Establish Wi-Fi connection"
+guide.establishBody:
+  zh-Hans: "第 1 项。屏幕上会出现 SSID 和密码，让它亮着，下一步要用。"
+  en: "It is the 1st item. The screen then shows an SSID and a password. Keep it on for the next step."
+guide.joinTitle:
+  zh-Hans: "手机加入相机的网络"
+  en: "Join the camera's network"
+guide.joinBodyIos:
+  zh-Hans: "打开系统的「设置」，点上方的「无线局域网」或「Wi-Fi」，选和相机上 SSID 一样的名字，输入那里的密码。"
+  en: "Open the Settings app and tap Wi-Fi near the top. Choose the name that matches the SSID on the camera and enter its password."
+guide.joinNoteIos:
+  zh-Hans: "加好后回到这里会自动连接。iPhone 第一次会问能不能访问本地网络，要选「允许」。"
+  en: "Come back here and it connects on its own. The first time, iPhone asks about devices on your local network. Choose Allow."
+guide.joinBodyAndroid:
+  zh-Hans: "点下面的按钮打开 Wi-Fi 设置，选和相机上 SSID 一样的名字，输入那里的密码。"
+  en: "Open Wi-Fi settings below. Choose the name that matches the SSID on the camera and enter its password."
+guide.joinNoteAndroid:
+  zh-Hans: "系统提示没有互联网时，选继续使用。加好后回到这里会自动连接。"
+  en: "If the phone warns about no internet, stay connected. Come back here and it connects on its own."
+guide.plugTitle:
+  zh-Hans: "用数据线连起来"
+  en: "Connect the cable"
+guide.plugBody:
+  zh-Hans: "打开相机，一头插相机侧面的 USB 口，一头插手机。要用能传数据的线，只能充电的不行。"
+  en: "Turn the camera on, then plug one end into the USB port on its side and the other into the phone. Charge-only cables do not work."
+guide.allowTitleIos:
+  zh-Hans: "点「允许」"
+  en: "Tap Allow"
+guide.allowTitleAndroid:
+  zh-Hans: "点「确定」"
+  en: "Tap OK"
+guide.allowBody:
+  zh-Hans: "手机弹出询问时，点右边那个，然后会自动连接。"
+  en: "When the phone asks, tap the button on the right. It then connects on its own."
+guide.denyIos:
+  zh-Hans: "不允许"
+  en: "Don't Allow"
+guide.allowIos:
+  zh-Hans: "允许"
+  en: "Allow"
+guide.denyAndroid:
+  zh-Hans: "取消"
+  en: "Cancel"
+guide.allowAndroid:
+  zh-Hans: "确定"
+  en: "OK"
+guide.usbTitle:
+  zh-Hans: "往下翻，选「USB」"
+  en: "Scroll down to USB"
+guide.usbBody:
+  zh-Hans: "从上往下第 9 项，紧挨在「路由器频带」的上面。"
+  en: "It is the 9th item, right above Router frequency band."
+guide.mtpTitle:
+  zh-Hans: "选「MTP/PTP」"
+  en: "Choose MTP/PTP"
+guide.mtpBody:
+  zh-Hans: "第 1 项。选好后把数据线拔下来重新插一次，会自动连接。"
+  en: "It is the 1st item. Then unplug the cable and plug it in again to connect."
+guide.settings:
+  zh-Hans: "设置"
+  en: "Settings"
+guide.airplane:
+  zh-Hans: "飞行模式"
+  en: "Airplane Mode"
+guide.wlan:
+  zh-Hans: "无线局域网"
+  en: "Wi-Fi"
+guide.bluetooth:
+  zh-Hans: "蓝牙"
+  en: "Bluetooth"
+guide.cellular:
+  zh-Hans: "蜂窝网络"
+  en: "Cellular"
+guide.cameraNetwork:
+  zh-Hans: "和相机上 SSID 一样的名字"
+  en: "Same name as the SSID on the camera"
+guide.otherNetwork:
+  zh-Hans: "别的网络"
+  en: "Another network"
+
+check.cameraScreen:
+  zh-Hans: "相机还亮着 SSID 和密码吗？"
+  en: "Is the camera still showing the SSID and password?"
+check.phoneNetwork:
+  zh-Hans: "手机加入的是相机的网络吗？"
+  en: "Is the phone on the camera's network?"
+check.localNetwork:
+  zh-Hans: "系统设置里，本 App 的「本地网络」开了吗？"
+  en: "Is Local Network on for this app in Settings?"
+check.router:
+  zh-Hans: "相机和手机连在同一个路由器上？"
+  en: "Do the camera and phone share a router?"
+check.address:
+  zh-Hans: "填相机地址"
+  en: "Enter the camera address"
+check.cable:
+  zh-Hans: "相机开着，数据线也插紧了吗？"
+  en: "Is the camera on and the cable firmly in?"
+check.usbMode:
+  zh-Hans: "相机的 USB 选的是「MTP/PTP」吗？"
+  en: "Is USB on the camera set to MTP/PTP?"
+check.showMe:
+  zh-Hans: "带我找到它"
+  en: "Show me where"
+
+nikon.network:
+  zh-Hans: "网络菜单"
+  en: "NETWORK MENU"
+nikon.airplane:
+  zh-Hans: "飞行模式"
+  en: "Airplane mode"
+nikon.cloud:
+  zh-Hans: "尼康云创"
+  en: "Nikon Imaging Cloud"
+nikon.smartDevice:
+  zh-Hans: "连接至智能设备"
+  en: "Connect to smart device"
+nikon.remote:
+  zh-Hans: "无线遥控(ML-L7)选项"
+  en: "Wireless remote (ML-L7) options"
+nikon.computer:
+  zh-Hans: "连接到计算机"
+  en: "Connect to computer"
+nikon.ftp:
+  zh-Hans: "连接到FTP服务器"
+  en: "Connect to FTP server"
+nikon.otherCameras:
+  zh-Hans: "连接至其他照相机"
+  en: "Connect to other cameras"
+nikon.band:
+  zh-Hans: "路由器频带"
+  en: "Router frequency band"
+nikon.mac:
+  zh-Hans: "MAC地址"
+  en: "MAC address"
+nikon.pairing:
+  zh-Hans: "配对(Bluetooth)"
+  en: "Pairing (Bluetooth)"
+nikon.selectPictures:
+  zh-Hans: "选择照片以上传"
+  en: "Select pictures for upload"
+nikon.apMode:
+  zh-Hans: "Wi-Fi连接 (AP mode)"
+  en: "Wi-Fi connection (AP mode)"
+nikon.staMode:
+  zh-Hans: "Wi-Fi连接 (STA mode)"
+  en: "Wi-Fi connection (STA mode)"
+nikon.uploadWhileOff:
+  zh-Hans: "照相机关闭时上传"
+  en: "Upload while off"
+nikon.location:
+  zh-Hans: "位置数据(智能设备)"
+  en: "Location data (smart device)"
+nikon.establish:
+  zh-Hans: "建立Wi-Fi连接"
+  en: "Establish Wi-Fi connection"
+nikon.wifiSettings:
+  zh-Hans: "Wi-Fi连接设定"
+  en: "Wi-Fi connection settings"
+nikon.usbStreaming:
+  zh-Hans: "USB流式传输（UVC/UAC）"
+  en: "USB streaming (UVC/UAC)"
 
 camera.connectedVia.wifi:
   zh-Hans: 已通过 Wi-Fi 连接

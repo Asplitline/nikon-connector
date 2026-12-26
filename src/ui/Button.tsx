@@ -35,7 +35,7 @@ export function Button(props: {
       accessibilityLabel={props.label}
       hitSlop={small() ? { top: 6, bottom: 6 } : undefined}
       android={ripple()}
-      class={`flex-row items-center justify-center gap-2 overflow-hidden rounded-full disabled:opacity-45 ${PRESS} ${small() ? "min-h-(--control-sm) px-4" : "min-h-(--control) px-6"} ${look().box} ${props.class ?? ""}`}
+      class={`flex-row items-center justify-center gap-2 overflow-hidden rounded-full disabled:opacity-45 ${PRESS} ${small() ? "min-h-(--control-sm) px-4 py-2" : "min-h-(--control) px-6 py-3"} ${look().box} ${props.class ?? ""}`}
     >
       <If when={props.busy}>
         <Spinner color={look().ink} />

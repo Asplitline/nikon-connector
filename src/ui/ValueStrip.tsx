@@ -1,11 +1,11 @@
-import { effect, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
+import { effect, fontScale, Scroll, type ScrollRef, signal, Text, untracked, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { haptic } from "../lib/haptics";
 import { TIGHT_TEXT } from "../theme";
 import { FADE } from "./edges";
 
-/** 每个值占多宽。 */
-const CELL = 64;
+/** 每个值占多宽，字放大时跟着变宽，两个数才不会连在一起。 */
+const cell = () => Math.round(64 * Math.min(Math.max(fontScale(), 1), TIGHT_TEXT));
 
 /** 一排横着拨的数值，停在中间的就是选中的，也可以直接点。 */
 export function ValueStrip(props: {
@@ -31,7 +31,16 @@ export function ValueStrip(props: {
 
   effect(() => {
     const index = chosen();
-    if (!held && index !== untracked(centered)) scroll.scrollTo({ x: index * CELL });
+    if (!held && index !== untracked(centered)) scroll.scrollTo({ x: index * cell() });
+  });
+  let laidOut = untracked(cell);
+  effect(() => {
+    // 开着的时候改了系统字号：格子变宽了，重新对齐到选中的那个
+    const width = cell();
+    if (width === laidOut) return;
+    laidOut = width;
+    const index = untracked(centered);
+    requestAnimationFrame(() => scroll?.scrollTo({ x: index * width, animated: false }));
   });
 
   const pick = (index: number) => {
@@ -39,7 +48,7 @@ export function ValueStrip(props: {
     if (value !== undefined && index !== chosen()) props.onChange(value);
   };
   const follow = (x: number) => {
-    const index = Math.min(props.values.length - 1, Math.max(0, Math.round(x / CELL)));
+    const index = Math.min(props.values.length - 1, Math.max(0, Math.round(x / cell())));
     if (index === centered()) return;
     centered.set(index);
     if (held) haptic.selection();
@@ -61,18 +70,18 @@ export function ValueStrip(props: {
       class="h-14 justify-center"
       style={{ width: props.width }}
     >
-      <View class="absolute h-11 self-center rounded-xl bg-stage-control" style={{ width: CELL, pointerEvents: "none" }} />
+      <View class="absolute h-11 self-center rounded-xl bg-stage-control" style={{ width: cell(), pointerEvents: "none" }} />
       <Scroll
         ref={scroll}
         testID="value-strip"
         horizontal
         scrollbar={false}
-        snapToInterval={CELL}
+        snapToInterval={cell()}
         decelerationRate="fast"
         fadingEdgeLength={FADE}
-        contentOffset={{ x: start * CELL }}
+        contentOffset={{ x: start * untracked(cell) }}
         contentClass="flex-row"
-        contentStyle={{ paddingHorizontal: (props.width - CELL) / 2 }}
+        contentStyle={{ paddingHorizontal: (props.width - cell()) / 2 }}
         onScrollDragStart={() => {
           held = true;
         }}
@@ -88,7 +97,7 @@ export function ValueStrip(props: {
               }}
               accessible={false}
               class="h-14 items-center justify-center active:opacity-60"
-              style={{ width: CELL }}
+              style={{ width: cell() }}
             >
               <Text
                 maxFontSizeMultiplier={TIGHT_TEXT}

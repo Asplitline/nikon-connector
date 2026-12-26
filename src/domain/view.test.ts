@@ -2,7 +2,7 @@ import { describe, expect, test } from "nsh/test";
 import type { Marks } from "./mark";
 import { type Photo, PhotoList } from "./photo";
 import { file, markWith, photo } from "./testing";
-import { filterPhotos, gridRows, sortPhotos } from "./view";
+import { filterPhotos, gridRows, groupAt, photoGroups, plainRows, quickCounts, sortPhotos } from "./view";
 
 const names = (photos: readonly Photo[]) => photos.map((item) => item.name);
 const NONE: Marks = new Map();
@@ -28,12 +28,33 @@ describe("筛选", () => {
     expect(names(filterPhotos(all, marks, "rejected", "any"))).toEqual(["E"]);
   });
 
+  test("收藏的单独筛；没判断去留的，收藏了也还算未打标", () => {
+    const liked: Marks = new Map([
+      [plain.id, markWith({ favorite: true })],
+      [rejected.id, markWith({ verdict: "rejected", favorite: true })],
+    ]);
+    expect(names(filterPhotos(all, liked, "favorite", "any"))).toEqual(["A", "E"]);
+    expect(names(filterPhotos(all, liked, "unmarked", "any"))).toContain("A");
+  });
+
   test("RAW 加 JPEG 的一张，筛 RAW 和筛 JPEG 都算", () => {
     const { photos } = new PhotoList([file("A.NEF"), file("A.JPG"), file("B.NEF"), file("C.JPG"), file("D.MOV")]);
     expect(names(filterPhotos(photos, NONE, "all", "raw"))).toEqual(["A", "B"]);
     expect(names(filterPhotos(photos, NONE, "all", "jpeg"))).toEqual(["A", "C"]);
     expect(names(filterPhotos(photos, NONE, "all", "video"))).toEqual(["D"]);
   });
+});
+
+test("常用筛选的张数在当前格式里数，和点进去看到的一样多", () => {
+  const { photos } = new PhotoList([file("A.NEF"), file("B.JPG"), file("C.JPG"), file("D.JPG")]);
+  const marks: Marks = new Map([
+    [photos[1].id, markWith({ verdict: "picked" })],
+    [photos[2].id, markWith({ verdict: "rejected" })],
+  ]);
+  expect(quickCounts(photos, marks, "any")).toEqual({ all: 4, unmarked: 2, picked: 1, rejected: 1 });
+  const jpeg = quickCounts(photos, marks, "jpeg");
+  expect(jpeg).toEqual({ all: 3, unmarked: 1, picked: 1, rejected: 1 });
+  expect(filterPhotos(photos, marks, "unmarked", "jpeg")).toHaveLength(jpeg.unmarked);
 });
 
 describe("排序", () => {
@@ -85,5 +106,20 @@ describe("网格分行", () => {
       "photos 0",
     ]);
     expect(gridRows(photos, marks, "name", 3).map((row) => row.kind)).toEqual(["photos"]);
+  });
+
+  test("不分组时一张接一张地排，仍然查得到某一张是哪天的", () => {
+    const photos = [
+      ...["D", "C", "B", "A"].map((name) => photo(name, "2026-12-20T09:00:00")),
+      photo("Z", "2026-12-19T23:59:59"),
+    ];
+    expect(plainRows(photos, 3).map((row) => names(row.photos))).toEqual([
+      ["D", "C", "B"],
+      ["A", "Z"],
+    ]);
+    const groups = photoGroups(photos, NONE, "newest");
+    expect([0, 3, 4].map((at) => groupAt(groups, at)?.group)).toEqual(["2026-12-20", "2026-12-20", "2026-12-19"]);
+    expect(groupAt(groups, 5)).toBeNull();
+    expect(groupAt([], 0)).toBeNull();
   });
 });
