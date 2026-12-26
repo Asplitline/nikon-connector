@@ -8,7 +8,7 @@
     "macos": "assets/app-icon-macos.svg",
     "android": {
       "foreground": "assets/app-icon-foreground.png",
-      "background": "#fbba1b",
+      "background": "#ffe100",
       "monochrome": "assets/app-icon-foreground.png"
     }
   },
