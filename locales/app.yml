@@ -1113,3 +1113,25 @@ trash.loading:
 trash.progress:
   zh-Hans: "备份中 %{index}/%{total}"
   en: "Backing up %{index}/%{total}"
+
+remote.connect:
+  zh-Hans: 连接蓝牙快门
+  en: Connect Bluetooth shutter
+remote.fire:
+  zh-Hans: 按下快门
+  en: Release shutter
+remote.disconnect:
+  zh-Hans: 断开蓝牙遥控
+  en: Disconnect remote
+remote.cancel:
+  zh-Hans: 停止搜索
+  en: Stop searching
+remote.search:
+  zh-Hans: 正在搜索附近的尼康相机。首次连接时，请在相机网络菜单的「无线遥控器（ML-L7）选项」中选择「保存无线遥控器」。
+  en: Searching for a nearby Nikon. For first use, choose Network menu → Wireless remote (ML-L7) options → Save wireless remote on the camera.
+remote.failed:
+  zh-Hans: 蓝牙连接中断。请唤醒相机，开启 ML-L7 遥控器连接后重试。
+  en: Bluetooth connection failed. Wake the camera, enable the ML-L7 remote connection and try again.
+remote.permission:
+  zh-Hans: 请打开蓝牙，并在 iPhone 设置里允许本应用使用蓝牙。
+  en: Turn on Bluetooth and allow Bluetooth access for this app in Settings.

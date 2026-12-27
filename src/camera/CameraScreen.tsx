@@ -1,4 +1,4 @@
-import { effect, Scroll, type ScrollRef, untracked, View } from "nsh";
+import { effect, platform, Scroll, type ScrollRef, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
 import gear from "../../assets/icons/settings.svg";
 import { booted } from "../app/boot";
@@ -11,6 +11,7 @@ import { IconButton } from "../ui/IconButton";
 import { Page } from "../ui/Page";
 import { PageTitle } from "../ui/PageTitle";
 import { CameraCard, linkDetail } from "./CameraCard";
+import { BluetoothShutter } from "./BluetoothShutter";
 import { ConnectGuide } from "./ConnectGuide";
 import { cameraLink } from "./connection";
 
@@ -51,6 +52,7 @@ export function CameraScreen() {
           }
         />
         <View class="gap-6 pt-2">
+          <If when={platform.os === "ios" && !cameraLink()}><BluetoothShutter /></If>
           {/* 引导按上次的连接方式打开，要等设置读好 */}
           <If when={cameraLink()} else={<If when={booted()}><ConnectGuide /></If>}>
             {(link) => <CameraCard link={link()} />}

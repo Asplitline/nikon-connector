@@ -16,7 +16,8 @@ fn native(registry: &mut Registry) {
     registry
         .module::<PhotoLibrary>()
         .module::<Screen>()
-        .module::<Wifi>();
+        .module::<Wifi>()
+        .module::<BluetoothRemote>();
 }
 
 /// 能不能往系统相册里存照片。
@@ -90,5 +91,36 @@ impl Wifi {
     pub fn open_settings(cx: &mut ModuleCx) -> bool {
         let _ = cx;
         network::open_wifi_settings()
+    }
+}
+
+#[cfg(target_os = "ios")]
+unsafe extern "C" {
+    fn nikon_remote_action(action: i32);
+    fn nikon_remote_status() -> i32;
+}
+
+/// iOS 蓝牙快门，使用相机的 ML-L7 模式。
+#[module]
+pub struct BluetoothRemote;
+
+#[module]
+impl BluetoothRemote {
+    /// 0 断开，1 搜索并配对，2 按下并释放快门。
+    pub fn action(command: i32, cx: &mut ModuleCx) {
+        let _ = cx;
+        #[cfg(target_os = "ios")]
+        unsafe { nikon_remote_action(command) }
+        #[cfg(not(target_os = "ios"))]
+        let _ = command;
+    }
+
+    /// 依次为闲置、搜索、就绪、拍摄中、失败、蓝牙不可用。
+    pub fn status(cx: &mut ModuleCx) -> i32 {
+        let _ = cx;
+        #[cfg(target_os = "ios")]
+        unsafe { nikon_remote_status() }
+        #[cfg(not(target_os = "ios"))]
+        { 5 }
     }
 }

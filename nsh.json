@@ -28,11 +28,13 @@
   },
   "ios": {
     "infoPlist": {
+      "NSBluetoothAlwaysUsageDescription": "Connect to your Nikon camera to release the shutter over Bluetooth.",
       "NSLocalNetworkUsageDescription": "Connects to your camera over its own Wi-Fi to read and save photos."
     },
     "infoPlistStrings": {
       "en": {},
       "zh-Hans": {
+        "NSBluetoothAlwaysUsageDescription": "通过蓝牙连接尼康相机，遥控快门。",
         "NSLocalNetworkUsageDescription": "用来通过相机自己的 Wi-Fi 读取和保存照片。"
       }
     },
