@@ -101,6 +101,8 @@ fn serve(
     active: &AtomicBool,
     read: &Reader,
 ) -> io::Result<()> {
+    // Darwin 上 accept 得到的连接可能继承监听端口的非阻塞模式。
+    socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(4)))?;
     socket.set_write_timeout(Some(Duration::from_secs(5)))?;
     let mut input = BufReader::new((&socket).take(16384));
