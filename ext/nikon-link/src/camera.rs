@@ -96,6 +96,7 @@ pub(crate) struct Camera {
     shaky: bool,
     /// 任务做到一半时问来的事件，等工作线程处理。
     events: Vec<LinkEvent>,
+    recording: bool,
     live: Option<remote::LiveView>,
     shot_at: Option<Instant>,
 }
@@ -173,6 +174,7 @@ impl Camera {
             last_traffic: Instant::now(),
             shaky: false,
             events: Vec::new(),
+            recording: false,
             live: None,
             shot_at: None,
         };
@@ -766,6 +768,30 @@ impl Camera {
     }
 
     /// `rating` 是 `ptp::RATINGS` 里的一个。
+    pub(crate) fn can_delete(&self) -> bool {
+        self.supports(op::DELETE_OBJECT)
+    }
+
+    pub(crate) fn delete_file(
+        &mut self,
+        handle: u32,
+        storage: u32,
+        key: &str,
+    ) -> Result<(), Failure> {
+        // 全 1 是整卡删除。删除命令只发一次，超时后不能确定是否已经删掉。
+        if handle == 0 || handle == u32::MAX || !self.can_delete() {
+            return Err(Failure::Unsupported("无法删除此文件".into()));
+        }
+        match self.describe(handle)?? {
+            Some(file) if file.storage == storage && file.key == key && !file.protected => {
+                self.run_once(op::DELETE_OBJECT, &[handle, 0])?;
+                self.files.remove(&handle);
+                Ok(())
+            }
+            _ => Err(Failure::NotFound),
+        }
+    }
+
     pub(crate) fn set_rating(
         &mut self,
         handle: u32,

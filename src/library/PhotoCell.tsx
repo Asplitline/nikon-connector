@@ -24,9 +24,9 @@ import { PhotoPreview } from "./PhotoPreview";
 export const photoElement = (id: string) => `photo-${id}`;
 
 /** 网格里的一张照片。格子会被列表回收，`photo` 会换成别的。 */
-export function PhotoCell(props: { photo: Photo; size: number }) {
+export function PhotoCell(props: { photo: Photo; size: number; ahead: boolean }) {
   const id = () => props.photo.id;
-  const thumbnail = photoImage("thumbnail", () => displayFile(props.photo));
+  const thumbnail = photoImage("thumbnail", () => displayFile(props.photo), () => props.ahead);
   const selecting = () => selected() !== null;
   // 新建或换了照片的格子，名字晚一帧再给。缩放换列数时格子会重建，同一次更新里新旧两格同名，
   // 框架会当成一张图在移动，把整个照片页提到最前，iOS 就把盖在上面的页退掉了

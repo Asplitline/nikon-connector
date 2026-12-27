@@ -8,6 +8,8 @@ import { type CameraLink, type LinkCode, linkCode } from "./link";
 export interface LinkFailure {
   code: LinkCode;
   via: LinkKind;
+  message?: string;
+  endpoint?: string;
 }
 
 export type Connection =
@@ -120,15 +122,24 @@ function keptFailure(via: LinkKind, quiet: boolean): LinkFailure | null {
 }
 
 /** 反复试到连上、被拒绝、过了 `searchMs`，或者被别的操作顶掉。 */
-async function dial(via: LinkKind, quiet: boolean, searchMs: number, open: () => Promise<CameraLink>): Promise<void> {
+async function dial(source: "wifi" | (() => Promise<CameraLink>), quiet: boolean, searchMs: number): Promise<void> {
+  const via = source === "wifi" ? "wifi" : "usb";
   const failure = keptFailure(via, quiet);
   letGo();
   const mine = attempt;
   const deadline = Date.now() + searchMs;
   state.set({ phase: "connecting", via, quiet, failure });
   for (;;) {
+    let endpoint: string | undefined;
     try {
-      const link = await open();
+      let link: CameraLink;
+      if (source === "wifi") {
+        const address = target();
+        endpoint = `${address.host}:${address.port}`;
+        link = await Cameras.connectWifi(address);
+      } else {
+        link = await source();
+      }
       if (mine === attempt) adopt(link);
       else await link.close();
       return;
@@ -143,7 +154,11 @@ async function dial(via: LinkKind, quiet: boolean, searchMs: number, open: () =>
       // 相机还没放开上一次的连接时会说忙，和没找到一样接着试
       if ((code !== "CAMERA_UNREACHABLE" && code !== "CAMERA_BUSY") || Date.now() >= deadline) {
         // 自己重连没找到相机很平常，不当成新的错误说
-        state.set({ phase: "offline", failure: quiet && code === "CAMERA_UNREACHABLE" ? failure : { code, via } });
+        const detail: LinkFailure = { code, via };
+        if (error instanceof Error && error.message) detail.message = error.message;
+        if (endpoint) detail.endpoint = endpoint;
+        const silent = quiet && code === "CAMERA_UNREACHABLE";
+        state.set({ phase: "offline", failure: silent ? failure : detail });
         return;
       }
     }
@@ -154,12 +169,12 @@ async function dial(via: LinkKind, quiet: boolean, searchMs: number, open: () =>
 
 export function connectWifi(): Promise<void> {
   wanted = true;
-  return dial("wifi", false, SEARCH_MS, () => Cameras.connectWifi(target()));
+  return dial("wifi", false, SEARCH_MS);
 }
 
 function connectUsb(id: string): Promise<void> {
   wanted = true;
-  return dial("usb", false, 0, () => Cameras.connectUsb(id));
+  return dial(() => Cameras.connectUsb(id), false, 0);
 }
 
 /** 连插着的那台；线没插着就直接说没找到。 */
@@ -187,7 +202,7 @@ export function startDemo(): void {
 /** 悄悄连回上次的相机，或者连用户刚加入的热点。数据线的不用试，插上时系统会报。 */
 function recover(searchMs: number): void {
   if (!wanted || !(joining || settings().camera?.link === "wifi")) return;
-  void dial("wifi", true, searchMs, () => Cameras.connectWifi(target()));
+  void dial("wifi", true, searchMs);
 }
 
 function lookAgain(): void {

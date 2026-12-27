@@ -13,6 +13,7 @@ import { photoImage } from "../library/images";
 import { photos } from "../library/library";
 import { TIGHT_TEXT } from "../theme";
 import { MOTION } from "../theme/motion";
+import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { ShutterButton } from "../ui/Shutter";
 import { ThumbnailButton } from "../ui/ThumbnailButton";
@@ -23,6 +24,23 @@ import type { Finder } from "./finder";
 
 /** 曝光值一排，快门一排；点一个曝光值，上面出现可以拨的刻度。 */
 export function Controls(props: { finder: Finder; blink: Motion; width: number }) {
+  const recording = signal(false);
+  const changing = signal(false);
+  const toggleRecording = async () => {
+    const link = cameraLink();
+    if (!link || changing()) return;
+    const active = !recording();
+    changing.set(true);
+    try {
+      await link.setRecording(active);
+      recording.set(active);
+    } catch (error) {
+      if (linkCode(error) === null) throw error;
+      toast(t(active ? "remote.recordFailed" : "remote.stopFailed"), { kind: "error" });
+    } finally {
+      changing.set(false);
+    }
+  };
   const open = signal<ExposureControl | null>(null);
   return (
     <View class="gap-2" style={{ width: props.width }}>
@@ -59,7 +77,9 @@ export function Controls(props: { finder: Finder; blink: Motion; width: number }
         <View class="flex-1 items-start">
           <LastShot />
         </View>
-        <Shutter ready={props.finder.frame() !== null} blink={props.blink} />
+        <Button size="sm" variant="danger" label={t(recording() ? "remote.stop" : "remote.record")}
+          busy={changing()} disabled={!recording() && !props.finder.frame()} onPress={() => void toggleRecording()} />
+        <Shutter ready={!recording() && !changing() && props.finder.frame() !== null} blink={props.blink} />
         <View class="flex-1 items-end">
           <BodyStatus />
         </View>

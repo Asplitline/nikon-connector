@@ -7,6 +7,14 @@ use tokio::sync::{mpsc, watch};
 
 use crate::{cache::Cache, error::Failure, live_view::Feed, session::Session};
 
+mod trash;
+
+fn trash_dir() -> Result<PathBuf, JsError> {
+    nsh_core::data_dir()
+        .map(|dir| dir.join("photo-trash"))
+        .ok_or_else(|| JsError::Error("无法访问本机存储".into()))
+}
+
 mod cache;
 mod camera;
 mod error;
@@ -17,6 +25,7 @@ mod link;
 mod live_view;
 mod ptp;
 mod queue;
+mod movie;
 mod session;
 #[cfg(test)]
 mod testing;
@@ -288,6 +297,14 @@ pub struct Cameras;
 
 #[module]
 impl Cameras {
+    pub async fn trash_files() -> Result<Vec<String>, JsError> {
+        let root = trash_dir()?;
+        let result = blocking(move || trash::list(root))
+            .await
+            .map_err(|error| JsError::Error(error.to_string()))?;
+        Ok(result.map_err(Failure::from)?)
+    }
+
     /// 这台设备能不能用数据线接相机。
     pub fn usb_available() -> bool {
         device_kit::usb::available()
@@ -333,6 +350,7 @@ async fn connect(
         .map_err(|error| JsError::Error(error.to_string()))??;
     Ok(CameraSession {
         session: Rc::new(session),
+        movies: Default::default(),
         feed: live_view::shared(),
     })
 }
@@ -342,6 +360,7 @@ async fn connect(
 #[class]
 pub struct CameraSession {
     session: Rc<Session>,
+    movies: std::cell::RefCell<std::collections::HashMap<String, movie::Stream>>,
     feed: Feed,
 }
 
@@ -464,6 +483,17 @@ impl CameraSession {
         Ok(session.ratings(handles, priority).await?)
     }
 
+    /// 整组原件落盘并校验通过后才删卡，返回已确认删除的文件数。
+    pub async fn move_to_trash(
+        this: Instance<Self>,
+        handles: Vec<u32>,
+        stores: Vec<u32>,
+        keys: Vec<String>,
+    ) -> Result<u32, JsError> {
+        let session = session(&this);
+        Ok(session.move_to_trash(trash_dir()?, handles, stores, keys).await?)
+    }
+
     /// 把星级（0 到 5）写回相机。
     pub async fn set_rating(
         this: Instance<Self>,
@@ -494,6 +524,19 @@ impl CameraSession {
     ) -> Result<(), JsError> {
         let session = session(&this);
         Ok(session.set_comment(handle, key, comment).await?)
+    }
+
+    /// 为当前视频开一个仅本机可用、支持按字节范围读取的播放地址。
+    pub async fn open_movie(this: Instance<Self>, handle: u32, key: String) -> Result<String, JsError> {
+        let stream = session(&this).movie(handle, key).await?;
+        let url = stream.url.clone();
+        this.with(|camera| { camera.movies.borrow_mut().insert(url.clone(), stream); });
+        Ok(url)
+    }
+
+    /// 关闭该播放器的监听端口，停止继续从卡上取数据。
+    pub fn close_movie(&mut self, url: String) {
+        self.movies.get_mut().remove(&url);
     }
 
     /// 下载原文件，返回本机路径；断过的会从断点续传。`onProgress` 报已收到的字节数。
@@ -535,6 +578,11 @@ impl CameraSession {
         Ok(session.focus_at(x, y).await?)
     }
 
+    pub async fn set_recording(this: Instance<Self>, active: bool) -> Result<(), JsError> {
+        session(&this).set_recording(active).await?;
+        Ok(())
+    }
+
     /// 按一次快门，照片存进相机的卡；新文件从 `onEvent` 的 `fileAdded` 来。
     pub async fn shoot(this: Instance<Self>) -> Result<(), JsError> {
         let session = session(&this);
@@ -559,6 +607,7 @@ impl CameraSession {
 
     /// 断开连接。之后的请求都以 `CAMERA_LOST` 失败，不再有事件。
     pub async fn close(this: Instance<Self>) {
+        this.with(|camera| camera.movies.borrow_mut().clear());
         session(&this).close().await;
     }
 }

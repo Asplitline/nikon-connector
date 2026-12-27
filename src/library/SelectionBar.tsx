@@ -1,4 +1,7 @@
 import { t } from "nsh/i18n";
+import trash from "../../assets/icons/trash.svg";
+import { currentMarkFilter } from "./browse";
+import { canDelete, moveToTrash, trashProgress } from "./deleteRejected";
 import save from "../../assets/icons/arrow-down-to-line.svg";
 import reject from "../../assets/icons/thumbs-down-fill.svg";
 import pick from "../../assets/icons/thumbs-up-fill.svg";
@@ -42,6 +45,14 @@ export function SelectionBar() {
         disabled={none() || sharePreparing() !== null}
         onPress={finish(shareWithFeedback)}
       />
+      {currentMarkFilter() === "rejected" && (
+        <ActionBarItem
+          icon={trash}
+          label={trashProgress() || t("trash.move")}
+          disabled={!canDelete(selectedPhotos())}
+          onPress={finish(moveToTrash)}
+        />
+      )}
     </ActionBar>
   );
 }

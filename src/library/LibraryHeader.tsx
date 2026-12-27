@@ -1,3 +1,4 @@
+import { trashSection } from "./TrashSheet";
 import { computed, lifecycle, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import filterIcon from "../../assets/icons/list-filter.svg";
@@ -64,6 +65,7 @@ export function LibraryHeader(props: { over?: ViewRef | null }) {
   const nothing = () => visiblePhotos().length === 0;
   const menu = (): MenuSection[] => [
     ...filterSections(),
+    trashSection(),
     sortSection(),
     zoomSection(),
     { options: [{ label: t("stats.title"), symbol: "chart.bar", onSelect: () => openPage({ page: "stats" }) }] },

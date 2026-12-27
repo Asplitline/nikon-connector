@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   Image,
+  Video,
   linkedSignal,
   pixelRatio,
   type Point,
@@ -21,6 +22,8 @@ import { t } from "nsh/i18n";
 import { type FocusArea, FullView } from "nikon-link";
 import imageOff from "../../assets/icons/image-off.svg";
 import video from "../../assets/icons/video.svg";
+import { verifiedLink } from "../library/library";
+import { Button } from "../ui/Button";
 import { inCurrentTab } from "../app/nav";
 import { cameraLink } from "../camera/connection";
 import { displayFile, isRawVideo, isVideo, type Photo } from "../domain/photo";
@@ -28,6 +31,8 @@ import { photoImage, prefetchFullImage } from "../library/images";
 import { photoShape } from "../library/photoShape";
 import { followShootingInfo } from "../library/shootingInfo";
 import { settings } from "../settings";
+import { photoMenu } from "../library/actions";
+import { HoldMenu } from "../ui/HoldMenu";
 import { ANDROID } from "../theme";
 import { MOTION } from "../theme/motion";
 import { FocusBox } from "../ui/FocusBox";
@@ -185,7 +190,7 @@ export function ZoomPhoto(props: {
   /** 看不到大图时说一声为什么。 */
   const notice = () => {
     if (isRawVideo(props.photo)) return { icon: video, text: t("save.rawVideo") };
-    if (isVideo(props.photo)) return { icon: video, text: t("viewer.video") };
+    if (isVideo(props.photo)) return null;
     if (preview().failed) return { icon: imageOff, text: t("viewer.loadFailed") };
     if (!preview().image && props.near && !cameraLink()) return { icon: imageOff, text: t("viewer.needsCamera") };
     return null;
@@ -228,40 +233,49 @@ export function ZoomPhoto(props: {
           scrollbar={false}
           onScroll={zoomed}
         >
-          <View onPress={tap} accessible={false} focusable={false} style={fitted()}>
-            <Image
-              src={thumbnail().image ?? undefined}
-              sharedElement={props.sharedElement}
-              accessible={false}
-              onLoad={learnShape}
-              class="absolute inset-0 object-contain"
-            />
-            <If when={preview().image}>
-              {(image) => (
-                <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
-              )}
-            </If>
-            <If when={full().image}>
-              {(image) => (
-                <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
-              )}
-            </If>
-            {/* 图片控件最多解到屏幕那么宽，要看清每个像素得靠它 */}
-            <If when={fullPath()}>
-              {(path) => (
-                <FullView
-                  path={path()}
-                  width={fitted().width}
-                  zoom={scale()}
-                  visible={visible()}
-                  onSettle={() => drawn.set(path())}
+          <HoldMenu
+            disabled={!props.current || enlarged()}
+            sections={photoMenu(props.photo)}
+            trigger={
+              <View onPress={tap} accessible={false} focusable={false} style={fitted()}>
+                <Image
+                  src={thumbnail().image ?? undefined}
+                  sharedElement={props.sharedElement}
+                  accessible={false}
+                  onLoad={learnShape}
+                  class="absolute inset-0 object-contain"
                 />
-              )}
-            </If>
-            <If when={focus()?.focus}>{(area) => <FocusBox area={area()} zoom={scale()} />}</If>
-          </View>
+                <If when={preview().image}>
+                  {(image) => (
+                    <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
+                  )}
+                </If>
+                <If when={full().image}>
+                  {(image) => (
+                    <Image src={image()} accessible={false} onLoad={learnShape} fadeDuration={MOTION.base} class="absolute inset-0 object-contain" />
+                  )}
+                </If>
+                {/* 图片控件最多解到屏幕那么宽，要看清每个像素得靠它 */}
+                <If when={fullPath()}>
+                  {(path) => (
+                    <FullView
+                      path={path()}
+                      width={fitted().width}
+                      zoom={scale()}
+                      visible={visible()}
+                      onSettle={() => drawn.set(path())}
+                    />
+                  )}
+                </If>
+                <If when={focus()?.focus}>{(area) => <FocusBox area={area()} zoom={scale()} />}</If>
+              </View>
+            }
+          />
         </Scroll>
       </View>
+      <If when={props.current && inTab() && isVideo(props.photo) && !isRawVideo(props.photo)}>
+        <Movie photo={props.photo} />
+      </If>
       <If when={notice()}>
         {(what) => (
           <View
@@ -291,6 +305,60 @@ function LoadingMark() {
       style={{ top: safeArea().top + 64, right: Math.max(safeArea().right, STAGE_EDGE), pointerEvents: "none" }}
     >
       <StageSpinner />
+    </View>
+  );
+}
+
+function Movie(props: { photo: Photo }) {
+  const source = signal("");
+  const failed = signal(false);
+  const retry = signal(0);
+  let stopPlayback = () => {};
+  effect(() => {
+    retry();
+    const link = verifiedLink();
+    const file = displayFile(props.photo);
+    if (!link) return;
+    let closed = false;
+    let address = "";
+    const stop = () => {
+      if (address) link.closeMovie(address);
+      address = "";
+    };
+    stopPlayback = stop;
+    failed.set(false);
+    link.openMovie(file.handle, file.key).then((url) => {
+      if (closed) return link.closeMovie(url);
+      address = url;
+      source.set(url);
+    }).catch(() => {
+      if (!closed) failed.set(true);
+    });
+    return () => {
+      closed = true;
+      source.set("");
+      stop();
+    };
+  });
+  return (
+    <View class="absolute inset-0 items-center justify-center">
+      <If when={source()}>
+        {(url) => (
+          <Video src={url()} controls paused={false} class="absolute inset-0"
+            onError={() => {
+              stopPlayback();
+              source.set("");
+              failed.set(true);
+            }} />
+        )}
+      </If>
+      <If when={!source()}>
+        <If when={verifiedLink() && !failed()}><StageSpinner /></If>
+        <If when={!verifiedLink() || failed()}>
+          <Button label={verifiedLink() ? t("viewer.retryMovie") : t("viewer.needsCamera")}
+            disabled={!verifiedLink()} onPress={() => retry.update((value) => value + 1)} />
+        </If>
+      </If>
     </View>
   );
 }

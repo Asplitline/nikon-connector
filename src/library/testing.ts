@@ -50,6 +50,7 @@ export function fakeCamera(serial: string, files: readonly CameraFile[]) {
     fileHandles: async () => [...onCard.keys()],
     describe: async (handles) => handles.flatMap((handle) => onCard.get(handle) ?? []),
     ratings: async (handles) => handles.map((handle) => ratings.get(handle) ?? 0),
+    moveToTrash: async () => { throw new Error("Unexpected deletion"); },
     setRating: async (handle, key, rating) => {
       confirm(handle, key);
       ratings.set(handle, rating);

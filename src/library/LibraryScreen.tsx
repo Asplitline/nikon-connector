@@ -1,3 +1,4 @@
+import { TrashSheet, trashSection } from "./TrashSheet";
 import { computed, createMotion, effect, type GestureResponderEvent, List, type ListRef, safeArea, type ScrollEvent, signal, Text, token, untracked, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { BackHandler } from "nsh/mobile";
@@ -103,6 +104,7 @@ export function LibraryScreen() {
                 label={t("action.more")}
                 sections={[
                   { options: [{ label: t("action.select"), disabled: nothing(), onSelect: () => startSelecting() }] },
+                  trashSection(),
                   sortSection(),
                   zoomSection(),
                 ]}
@@ -123,6 +125,7 @@ export function LibraryScreen() {
         <FilterBar over={grid()} />
       </If>
       <SelectionBar />
+      <TrashSheet />
     </Page>
   );
 }
@@ -180,6 +183,7 @@ function PhotoGrid(props: { onList: (list: ListRef) => void }) {
     void grid.play("fadeIn", { duration: MOTION.base });
   });
 
+  const visibleRows = signal(new Set<string>());
   let onScreen = { first: 0, last: 0 };
   const rowOf = (id: string) =>
     untracked(rows).findIndex((row) => row.kind === "photos" && row.photos.some((photo) => photo.id === id));
@@ -322,6 +326,7 @@ function PhotoGrid(props: { onList: (list: ListRef) => void }) {
         const last = viewableItems.at(-1);
         if (first && last) onScreen = { first: first.index, last: last.index };
         const shownRows = viewableItems.filter(({ item }) => item.kind === "photos");
+        visibleRows.set(new Set(shownRows.map(({ item }) => item.key)));
         const center = shownRows[Math.floor(shownRows.length / 2)];
         if (center) middle = { id: center.item.photos[0].id, at: 0.5 };
       }}
@@ -334,7 +339,7 @@ function PhotoGrid(props: { onList: (list: ListRef) => void }) {
             onTouchStart={(event) => touch(row(), event)}
           >
             <Each of={row().photos} key="index">
-              {(photo) => <PhotoCell photo={photo()} size={size()} />}
+              {(photo) => <PhotoCell photo={photo()} size={size()} ahead={!visibleRows().has(row().key)} />}
             </Each>
           </View>
         </If>

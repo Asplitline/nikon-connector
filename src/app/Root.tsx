@@ -8,6 +8,7 @@ import { isDemo } from "../camera/demo";
 import { SettingsScreen } from "../camera/SettingsScreen";
 import { storageFull } from "../lib/persist";
 import { selected } from "../library/browse";
+import { maintainTrash } from "../library/TrashSheet";
 import { LibraryScreen } from "../library/LibraryScreen";
 import { shareWithFeedback, viewTransfers } from "../library/actions";
 import { filterBarBottom, filterBarLift, FILTER_BAR, tabBarCollapsed } from "../library/scrollState";
@@ -85,6 +86,7 @@ function returnToFirstTab(): void {
 
 export function Root() {
   boot();
+  maintainTrash();
   if (ANDROID) returnToFirstTab();
   else announceConnection();
   onTransfersDone((photos) =>

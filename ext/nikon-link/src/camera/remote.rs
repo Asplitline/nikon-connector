@@ -230,7 +230,24 @@ impl Camera {
         }
     }
 
+    pub(crate) fn set_recording(&mut self, active: bool) -> Result<(), Failure> {
+        const START_MOVIE: u16 = 0x920a;
+        const END_MOVIE: u16 = 0x920b;
+        if self.recording == active {
+            return Ok(());
+        }
+        if !self.supports(START_MOVIE) || !self.supports(END_MOVIE) || (active && self.live.is_none()) {
+            return Err(Failure::Unsupported("需要支持录像的实时取景".into()));
+        }
+        self.run(if active { START_MOVIE } else { END_MOVIE }, &[])?;
+        self.recording = active;
+        Ok(())
+    }
+
     pub(crate) fn stop_live_view(&mut self) {
+        if let Err(error) = self.set_recording(false) {
+            log::warn!("停止录像失败: {error:?}");
+        }
         if let Some(live) = self.live.take() {
             live.feed.clear();
             self.leave_live_view();

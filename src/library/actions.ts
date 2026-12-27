@@ -114,6 +114,12 @@ export function photoMenu(photo: Photo): MenuSection[] {
   return [
     {
       options: [
+        { label: t("action.downloadPhoto"), symbol: "arrow.down.to.line", onSelect: () => saveWithFeedback([photo]) },
+        { label: t("action.share"), symbol: "square.and.arrow.up", onSelect: () => void shareWithFeedback([photo]) },
+      ],
+    },
+    {
+      options: [
         { label: t(verdict === "picked" ? "mark.unpick" : "mark.pick"), symbol: "hand.thumbsup", onSelect: () => toggle("picked") },
         { label: t(verdict === "rejected" ? "mark.unreject" : "mark.reject"), symbol: "hand.thumbsdown", onSelect: () => toggle("rejected") },
         {
@@ -121,12 +127,6 @@ export function photoMenu(photo: Photo): MenuSection[] {
           symbol: favorite ? "heart.slash" : "heart",
           onSelect: () => setFavorite([photo.id], !favorite),
         },
-      ],
-    },
-    {
-      options: [
-        { label: t("action.save"), symbol: "arrow.down.to.line", onSelect: () => saveWithFeedback([photo]) },
-        { label: t("action.share"), symbol: "square.and.arrow.up", onSelect: () => void shareWithFeedback([photo]) },
       ],
     },
   ];

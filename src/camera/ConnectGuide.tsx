@@ -231,6 +231,12 @@ function ConnectStatus(props: ConnectStatusProps) {
             <Text class="text-lg font-semibold text-foreground">
               {props.failure && !props.looking ? t(`failure.${props.failure.code}`) : t("connect.connecting")}
             </Text>
+            <If when={!props.looking && props.failure?.message}>
+              <Text class="text-base text-foreground">{props.failure?.message}</Text>
+            </If>
+            <If when={!props.looking && props.failure?.endpoint}>
+              <Text class="text-base text-muted-foreground">Wi-Fi · {props.failure?.endpoint}</Text>
+            </If>
             <If when={props.looking && props.via === "wifi"}>
               <Text class="text-base text-muted-foreground">{t("connect.confirm")}</Text>
             </If>

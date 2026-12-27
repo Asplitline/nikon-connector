@@ -13,6 +13,7 @@ pub(crate) mod op {
     pub const GET_OBJECT_HANDLES: u16 = 0x1007;
     pub const GET_OBJECT_INFO: u16 = 0x1008;
     pub const GET_THUMB: u16 = 0x100A;
+    pub const DELETE_OBJECT: u16 = 0x100B;
     pub const GET_PROP_DESC: u16 = 0x1014;
     pub const GET_PROP_VALUE: u16 = 0x1015;
     pub const SET_PROP_VALUE: u16 = 0x1016;

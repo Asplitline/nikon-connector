@@ -51,8 +51,8 @@ const COMMENT: u32 = 0xDC89;
 const RATINGS: [u16; 6] = [0, 1, 25, 50, 75, 100];
 
 const OPERATIONS: &[u16] = &[
-    0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1007, 0x1008, 0x100A, 0x1014, 0x1015, 0x1016, 0x101B,
-    0x90C0, 0x90C1, 0x90C2, 0x90C4, 0x90C7, 0x90C8, 0x90CA, 0x9201, 0x9202, 0x9203, 0x9205, 0x9207,
+    0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1007, 0x1008, 0x100A, 0x100B, 0x1014, 0x1015, 0x1016, 0x101B,
+    0x90C0, 0x90C1, 0x90C2, 0x90C4, 0x90C7, 0x90C8, 0x90CA, 0x9201, 0x9202, 0x9203, 0x9205, 0x9207, 0x920A, 0x920B,
     0x920F, 0x9421, 0x9428, 0x9431, 0x9435, 0x9439, 0x9803, 0x9804,
 ];
 
@@ -116,6 +116,7 @@ struct Fault {
 struct State {
     library: Library,
     /// 卡在不在槽里。
+    deleted: std::collections::HashSet<u32>,
     has_card: bool,
     faults: Vec<Fault>,
     /// 拒绝握手的原因，还剩几次。
@@ -157,6 +158,7 @@ impl FakeCamera {
             live_view,
             state: Mutex::new(State {
                 library,
+                deleted: Default::default(),
                 has_card: true,
                 faults: Vec::new(),
                 refusal: None,
@@ -249,6 +251,7 @@ impl FakeCamera {
     pub fn reshoot(&self) -> u32 {
         let mut state = self.world.state();
         let handle = state.library.reshoot();
+        state.deleted.remove(&handle);
         state.ratings.remove(&handle);
         state.comments.remove(&handle);
         handle
@@ -637,7 +640,7 @@ impl World {
             return Err(SESSION_NOT_OPEN);
         }
         let photo = |state: &State| {
-            let photo = state.library.photo(param(0)).filter(|_| state.has_card);
+            let photo = state.library.photo(param(0)).filter(|_| state.has_card && !state.deleted.contains(&param(0)));
             photo.cloned().ok_or(INVALID_HANDLE)
         };
         match op {
@@ -665,7 +668,17 @@ impl World {
                 Ok(out)
             }
             0x1007 if !state.has_card => Ok(u32s(&[])),
-            0x1007 => Ok(u32s(&state.library.handles())),
+            0x1007 => {
+                let mut handles = state.library.handles();
+                handles.retain(|handle| !state.deleted.contains(handle));
+                Ok(u32s(&handles))
+            }
+            0x1008 if state.deleted.contains(&param(0)) => Err(INVALID_HANDLE),
+            0x100B => {
+                photo(state)?;
+                state.deleted.insert(param(0));
+                Ok(Vec::new())
+            }
             0x1008 => {
                 let info = state.library.object_info(param(0));
                 info.filter(|_| state.has_card).ok_or(INVALID_HANDLE)
@@ -796,6 +809,7 @@ impl World {
                 self.busy(state, self.options.exposure, OK, None);
                 Ok(Vec::new())
             }
+            0x920A | 0x920B => Ok(Vec::new()),
             0x9207 => {
                 let handle = state.library.shoot();
                 self.say(|| format!("快门，新文件 {handle:#010x}"));

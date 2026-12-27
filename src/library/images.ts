@@ -2,7 +2,7 @@ import { type Accessor, effect, signal } from "nsh";
 import { type CameraFile, MediaCache } from "nikon-link";
 import { cameraLink } from "../camera/connection";
 import { demoImage } from "../camera/demo";
-import { BUSY_PAUSE_MS, ignoreLinkFailure, type ImageKind, linkCode, type PhotoImage } from "../camera/link";
+import { BUSY_PAUSE_MS, ignoreLinkFailure, type CameraLink, type ImageKind, linkCode, type PhotoImage } from "../camera/link";
 import { trimCacheSoon } from "./cache";
 import { verifiedLink } from "./library";
 
@@ -50,6 +50,23 @@ const lanes: Record<ImageKind, ReturnType<typeof createLane>> = {
   fullImage: createLane(2),
 };
 
+// 列表回收、屏外行进入视口或打开大图时，复用相机正在传的同一张缩略图。
+const pendingThumbs = new WeakMap<CameraLink, Map<string, Promise<PhotoImage>>>();
+
+function requestThumbnail(link: CameraLink, file: CameraFile): Promise<PhotoImage> {
+  let pending = pendingThumbs.get(link);
+  if (!pending) {
+    pending = new Map();
+    pendingThumbs.set(link, pending);
+  }
+  const key = file.handle + ":" + file.key;
+  const existing = pending.get(key);
+  if (existing) return existing;
+  const request = link.thumbnail(file.handle, file.key).finally(() => pending.delete(key));
+  pending.set(key, request);
+  return request;
+}
+
 /** 已经在手机上的图。双卡的两份标识一样、大小可能不同，全尺寸的要按大小分开找。 */
 export const cachedImage = (kind: ImageKind, file: CameraFile): PhotoImage | null =>
   demoImage(file.key) ??
@@ -81,7 +98,9 @@ export function photoImage(kind: ImageKind, file: () => CameraFile | null, ahead
     let retry: number | undefined;
     const cancel = lanes[kind](async () => {
       try {
-        const image = await link[kind](target.handle, target.key);
+        const image = kind === "thumbnail"
+          ? cachedImage(kind, target) ?? await requestThumbnail(link, target)
+          : await link[kind](target.handle, target.key);
         if (kind !== "thumbnail") trimCacheSoon();
         if (current) answer.set({ file: target, image });
       } catch (error) {

@@ -28,6 +28,9 @@ action.retryAll:
 action.share:
   zh-Hans: 分享
   en: Share
+action.downloadPhoto:
+  zh-Hans: 下载到相册
+  en: Save to Photos
 action.save:
   zh-Hans: 保存
   en: Save
@@ -371,9 +374,21 @@ viewer.loading:
 viewer.loadFailed:
   zh-Hans: 这张照片没读出来
   en: Could not load this photo
-viewer.video:
-  zh-Hans: 视频要先保存到相册再播放
-  en: Save the video to your phone to play it
+viewer.retryMovie:
+  zh-Hans: 播放失败，点此重试
+  en: Playback failed. Retry
+remote.record:
+  zh-Hans: 录像
+  en: Record
+remote.stop:
+  zh-Hans: 停止录像
+  en: Stop
+remote.recordFailed:
+  zh-Hans: 无法录像，请将相机切到视频模式并检查存储卡。
+  en: Switch to movie mode and check the memory card.
+remote.stopFailed:
+  zh-Hans: 停止失败，请在相机上确认录像状态。
+  en: Could not stop. Check recording on the camera.
 viewer.focusShown:
   zh-Hans: 已标出对焦点
   en: Focus point shown
@@ -1042,3 +1057,59 @@ stats.emptyTitle:
 stats.emptyBody:
   zh-Hans: 连上相机读到照片后再来看。
   en: Connect the camera and load some photos first.
+
+card.done:
+  zh-Hans: "已备份并从相机删除 %{count} 张照片"
+  en: "Backed up and removed %{count} photos from the camera"
+
+card.stopped:
+  zh-Hans: "删除中止，已确认删除 %{count} 个文件。请检查手机空间和相机连接，并核对卡上文件及垃圾桶。"
+  en: "Deletion stopped. Confirmed %{count} files deleted. Check device space, connection, the camera card and Trash."
+
+filter.mark.trash:
+  zh-Hans: "垃圾桶"
+  en: "Trash"
+
+trash.restore:
+  zh-Hans: "恢复"
+  en: "Restore"
+
+trash.move:
+  zh-Hans: "移入垃圾桶"
+  en: "Move to Trash"
+
+trash.question:
+  zh-Hans: "将 %{count} 张照片移入垃圾桶？"
+  en: "Move %{count} photos to Trash?"
+
+trash.notice:
+  zh-Hans: "先将每张照片的全部原文件（包括 RAW 和副卡副本）备份到本机，核对成功后立即从相机卡删除。可在照片页的更多菜单中打开垃圾桶，15 天内恢复到手机相册。卸载应用会丢失备份。"
+  en: "All originals including RAW and second-card copies are backed up and verified on this device before removal from the camera. Restore to Photos from More › Trash within 15 days. Uninstalling removes backups."
+
+trash.empty:
+  zh-Hans: "垃圾桶为空"
+  en: "Trash is empty"
+
+trash.failed:
+  zh-Hans: "恢复失败，请检查相册权限、文件格式和可用空间。备份仍在垃圾桶中。"
+  en: "Restore failed. Check permissions, format and storage. The backup is still in Trash."
+
+trash.saved:
+  zh-Hans: "已保存到手机相册"
+  en: "Saved to Photos"
+
+trash.days:
+  zh-Hans: "剩余 %{count} 天"
+  en: "%{count} days left"
+
+trash.readError:
+  zh-Hans: "无法读取本机垃圾桶"
+  en: "Cannot read local Trash"
+
+trash.loading:
+  zh-Hans: "正在读取垃圾桶…"
+  en: "Loading Trash…"
+
+trash.progress:
+  zh-Hans: "备份中 %{index}/%{total}"
+  en: "Backing up %{index}/%{total}"

@@ -677,6 +677,27 @@ impl Session {
         self.each(priority.into(), handles, Camera::rating).await
     }
 
+    pub(crate) async fn move_to_trash(
+        &self,
+        root: std::path::PathBuf,
+        handles: Vec<u32>,
+        stores: Vec<u32>,
+        keys: Vec<String>,
+    ) -> Outcome<u32> {
+        self.now(Scope::Card, move |camera| {
+            crate::trash::backup(camera, root.clone(), &handles, &stores, &keys)?;
+            let mut deleted = 0;
+            for (i, &handle) in handles.iter().enumerate() {
+                if camera.delete_file(handle, stores[i], &keys[i]).is_err() {
+                    break;
+                }
+                deleted += 1;
+            }
+            Ok(deleted)
+        })
+        .await
+    }
+
     pub(crate) async fn set_rating(&self, handle: u32, key: String, rating: u32) -> Outcome<()> {
         let rating = *RATINGS
             .get(rating as usize)
@@ -702,6 +723,31 @@ impl Session {
             camera.set_comment(handle, &key, &comment)
         })
         .await
+    }
+
+    pub(crate) async fn movie(&self, handle: u32, key: String) -> Outcome<crate::movie::Stream> {
+        check(&key)?;
+        let known = self.now(Scope::Card, move |camera| camera.known_as(handle, &key)).await?;
+        let mime = match known.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase().as_str() {
+            "mp4" => "video/mp4",
+            "mov" => "video/quicktime",
+            _ => return Err(Failure::Unsupported("不支持这个视频格式".into())),
+        };
+        let shared = self.shared.clone();
+        Ok(crate::movie::Stream::open(known.bytes, mime, move |offset, count| {
+            let (sender, receiver) = oneshot::channel();
+            let reply = Box::new(move |result| { let _ = sender.send(result); });
+            let job = Task::boxed(Scope::Card, reply, move |camera: &mut Camera| {
+                let mut data = Vec::with_capacity(count as usize);
+                camera.read_part(handle, offset, count, &mut |part| {
+                    data.extend_from_slice(part);
+                    Ok(())
+                })?;
+                Ok(Some(data))
+            });
+            shared.submit(Entry::new(Tier::Urgent, Order::Fifo, Scope::Card, None, job));
+            receiver.blocking_recv().ok()?.ok()
+        })?)
     }
 
     /// 下载原文件；`progress` 收已经到手的字节数。
@@ -798,6 +844,10 @@ impl Session {
     pub(crate) async fn focus_at(&self, x: f64, y: f64) -> Outcome<()> {
         self.now(Scope::Camera, move |camera| camera.focus_at(x, y))
             .await
+    }
+
+    pub(crate) async fn set_recording(&self, active: bool) -> Outcome<()> {
+        self.now(Scope::Camera, move |camera| camera.set_recording(active)).await
     }
 
     pub(crate) async fn shoot(&self) -> Outcome<()> {

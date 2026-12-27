@@ -1143,6 +1143,23 @@ async fn ratings_and_comments_are_written_back() {
 }
 
 #[tokio::test]
+async fn movie_commands_are_idempotent_and_stop_before_leaving_live_view() {
+    let bench = Bench::new(options()).await;
+    let session = &bench.session;
+    assert!(session.set_recording(true).await.is_err());
+    session.start_live_view(Feed::default()).await.unwrap();
+    for active in [true, true, false, false, true] {
+        session.set_recording(active).await.unwrap();
+    }
+    session.stop_live_view().await.unwrap();
+    let commands: Vec<_> = bench.camera.operations().into_iter()
+        .map(|(op, _)| op)
+        .filter(|op| matches!(op, 0x920A | 0x920B | 0x9202))
+        .collect();
+    assert!(commands.ends_with(&[0x920A, 0x920B, 0x920A, 0x920B, 0x9202]));
+}
+
+#[tokio::test]
 async fn live_view_streams_focuses_and_shoots() {
     // 两种取帧操作的帧头不一样。
     for (push_events, without) in [(false, vec![]), (true, vec![0x9428])] {
@@ -1530,4 +1547,48 @@ async fn connection_failures_say_why() {
     };
     connect_to(patient, &dir).await.unwrap();
     late.await.unwrap();
+}
+
+#[tokio::test]
+async fn trash_verifies_originals_before_any_delete() {
+    let bench = Bench::new(options()).await;
+    let files = bench.files().await;
+    let photo = files.iter().find(|file| !file.protected).unwrap();
+    let root = bench.dir.path().join("trash");
+    let run = |key: String| bench.session.move_to_trash(
+        root.clone(), vec![photo.handle], vec![photo.storage], vec![key]
+    );
+    assert!(run("wrong".into()).await.is_err());
+    assert_eq!(bench.count(0x100b), 0);
+    assert!(crate::trash::list(root.clone()).unwrap().is_empty());
+
+    bench.camera.fail(GET_PARTIAL_OBJECT, GENERAL_ERROR, 1);
+    assert!(run(photo.key.clone()).await.is_err());
+    assert_eq!(bench.count(0x100b), 0);
+    assert!(crate::trash::list(root.clone()).unwrap().is_empty());
+
+    let original = bench.camera.content(photo.handle);
+    assert_eq!(run(photo.key.clone()).await.unwrap(), 1);
+    assert_eq!(bench.count(0x100b), 1);
+    let paths = crate::trash::list(root).unwrap();
+    assert_eq!(paths.len(), 1);
+    assert_eq!(fs::read(&paths[0]).unwrap(), original);
+}
+
+#[tokio::test]
+async fn trash_keeps_the_whole_pair_if_the_second_file_fails() {
+    let bench = Bench::new(options()).await;
+    let files = bench.files().await;
+    let pair: Vec<_> = files.iter().filter(|file| !file.protected).take(2).collect();
+    let root = bench.dir.path().join("trash");
+    bench.camera.fail_on(GET_PARTIAL_OBJECT, pair[1].handle, GENERAL_ERROR, 1);
+    let result = bench.session.move_to_trash(
+        root.clone(),
+        pair.iter().map(|file| file.handle).collect(),
+        pair.iter().map(|file| file.storage).collect(),
+        pair.iter().map(|file| file.key.clone()).collect(),
+    ).await;
+    assert!(result.is_err());
+    assert_eq!(bench.count(0x100b), 0);
+    assert!(crate::trash::list(root).unwrap().is_empty());
 }
